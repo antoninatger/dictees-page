@@ -72,6 +72,7 @@
     background:var(--err); color:#fff; font-size:.8rem; line-height:24px; }
   #i_vignettes img { cursor:pointer; }
   .vignettes figure.post img { outline:3px solid var(--acc); outline-offset:-3px; }
+  .vignettes .num.prio { background:#f5b301 !important; color:#1d1b3a !important; font-size:15px; }
   .vignettes .num { position:absolute; left:4px; top:4px; min-width:22px; height:22px; border-radius:11px; padding:0 4px;
     background:var(--acc); color:#fff; font-size:.75rem; font-weight:700; display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
 </style>
@@ -195,7 +196,7 @@
     <input id="i_photos" type="file" accept="image/*" multiple>
     <div id="i_vignettes" class="vignettes"></div>
     <p class="aide">Jusqu'à 30 photos à la fois. Elles sont réduites avant l'envoi.</p>
-    <p class="aide" id="i_post_aide">Touche les photos à garder pour le post (4 au plus, la 1re sera la photo principale) : elles seront déjà choisies dans le Hub et le Séquenceur.</p>
+    <p class="aide" id="i_post_aide">Touche d'abord la photo prioritaire (★) : c'est elle seule qui partira dans le post automatique après l'intervention. Tu peux en toucher 3 autres pour le Hub et le Séquenceur. Sans ★, le post automatique part sans photo.</p>
     <p class="aide">Arrive dans le Hub, dans le dossier Photos de l'intervention.</p>
   </section>
 
@@ -776,7 +777,7 @@
         var k = choixPost.indexOf(p);
         if (k >= 0) {
           f.className = 'post';
-          var n = document.createElement('span'); n.className = 'num'; n.textContent = k + 1; f.appendChild(n);
+          var n = document.createElement('span'); n.className = 'num' + (k === 0 ? ' prio' : ''); n.textContent = k === 0 ? '★' : k + 1; f.appendChild(n);
         }
         f.querySelector('img').addEventListener('click', function () {
           var j = choixPost.indexOf(p);
@@ -789,8 +790,8 @@
       $(pre + '_vignettes').appendChild(f);
     });
     if (pre === 'i') $('i_post_aide').textContent = choixPost.length
-      ? choixPost.length + ' photo' + (choixPost.length > 1 ? 's' : '') + ' pour le post (la n° 1 sera la principale). Touche-la de nouveau pour la retirer.'
-      : 'Touche les photos à garder pour le post (4 au plus, la 1re sera la photo principale) : elles seront déjà choisies dans le Hub et le Séquenceur.';
+      ? choixPost.length + ' photo' + (choixPost.length > 1 ? 's' : '') + ' pour le post. La ★ est la photo prioritaire : c\'est elle seule qui part dans le post automatique après l\'intervention. Touche une photo de nouveau pour la retirer.'
+      : 'Touche d\'abord la photo prioritaire (★) : c\'est elle seule qui partira dans le post automatique après l\'intervention. Tu peux en toucher 3 autres pour le Hub et le Séquenceur. Sans ★, le post automatique part sans photo.';
   }
   function reduire(fichier) {
     return new Promise(function (ok, ko) {
