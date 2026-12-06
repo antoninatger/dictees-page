@@ -78,6 +78,7 @@
   .scan { display:flex; gap:8px; margin-top:14px; }
   .scan button { flex:1; padding:12px 8px; }
   #c_scan_etat:empty { display:none; }
+  #moi_etat.ok { color:var(--ok); font-weight:600; } #moi_etat.err { color:var(--err); font-weight:600; }
   #c_scan_etat.ok { color:var(--ok); font-weight:600; } #c_scan_etat.err { color:var(--err); font-weight:600; }
 </style>
 </head>
@@ -144,6 +145,14 @@
     <label for="c_note">Note</label>
     <textarea autocomplete="off" id="c_note" placeholder="Où vous vous êtes rencontrés, ce qu'il faut faire… (facultatif)"></textarea>
     <p class="aide">Arrive dans le Hub, qui l'ajoute à tes contacts.</p>
+    <label>Lui envoyer mes coordonnées</label>
+    <div class="scan" id="moi_boutons">
+      <button type="button" class="secondaire" data-moi="whatsapp">💬 WhatsApp</button>
+      <button type="button" class="secondaire" data-moi="sms">📱 SMS</button>
+      <button type="button" class="secondaire" data-moi="mail">✉️ Mail</button>
+    </div>
+    <button type="button" class="secondaire" id="moi_vcard" style="width:100%;margin-top:8px" hidden>📇 Ma fiche contact (à enregistrer)</button>
+    <p class="aide" id="moi_etat">Le message s'ouvre dans l'appli choisie, prêt à partir vers son numéro ou son adresse : c'est toi qui touches « Envoyer ».</p>
   </section>
 
   <!-- Mail : arrive dans les brouillons de mail du Hub -->
@@ -275,6 +284,13 @@
     <label for="tmdp">Mot de passe Transfert</label>
     <input id="tmdp" type="password" autocapitalize="off" autocorrect="off">
     <p class="aide">Pour les onglets 🎬 Vidéo et 🔬 SciWrite : la même adresse et le même mot de passe que sur le PC.</p>
+    <label for="moi_nom">Mes coordonnées à donner aux contacts</label>
+    <input id="moi_nom" placeholder="Prénom et nom" autocomplete="name">
+    <input id="moi_fonction" placeholder="Fonction (facultatif)" style="margin-top:8px">
+    <input id="moi_tel" type="tel" inputmode="tel" placeholder="Téléphone" autocomplete="tel" style="margin-top:8px">
+    <input id="moi_mail" type="email" inputmode="email" placeholder="Adresse mail" autocapitalize="off" autocorrect="off" autocomplete="email" style="margin-top:8px">
+    <input id="moi_site" type="url" inputmode="url" placeholder="Site (facultatif)" autocapitalize="off" autocorrect="off" style="margin-top:8px">
+    <p class="aide">Pour « Lui envoyer mes coordonnées », dans l'onglet 👤 Contact.</p>
     <p class="aide">La clé reste enregistrée uniquement dans ce navigateur, sur ce téléphone. Elle n'est jamais publiée.</p>
     <button class="secondaire" id="sauver" type="button">Enregistrer les réglages</button>
   </details>
@@ -282,7 +298,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var CLES = ['compte', 'depot', 'cle', 'transfert', 'tmdp'];
+  var CLES = ['compte', 'depot', 'cle', 'transfert', 'tmdp', 'moi_nom', 'moi_fonction', 'moi_tel', 'moi_mail', 'moi_site'];
 
   /* Champs de chaque type : id du champ → clé dans le fichier envoyé.
      `texte` désigne la grande case où « Coller » écrit. `dossier` : où le
@@ -1316,6 +1332,78 @@
   $('c_scan_galerie').addEventListener('click', function () { $('c_scan_img').click(); });
   $('c_scan_cam').addEventListener('change', function () { lireFichier(this.files[0]); });
   $('c_scan_img').addEventListener('change', function () { lireFichier(this.files[0]); });
+})();
+</script>
+<script>
+/* Contact : lui envoyer mes coordonnées (enregistrées dans les réglages)
+   par WhatsApp, SMS ou mail. Le message s'ouvre dans l'appli, déjà adressé
+   au numéro ou au mail du contact ; rien ne part sans « Envoyer ». */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function lire(k) { try { return localStorage.getItem('dictees_' + k) || ''; } catch (e) { return ''; } }
+  function moi() { var o = {}; ['nom', 'fonction', 'tel', 'mail', 'site'].forEach(function (k) { o[k] = lire('moi_' + k); }); return o; }
+  function etat(msg, classe) { $('moi_etat').textContent = msg; $('moi_etat').className = 'aide' + (classe ? ' ' + classe : ''); }
+  function prenom() {
+    var n = $('c_nom').value.trim().split(/\s+/)[0] || '';
+    return n && n !== n.toUpperCase() ? n : (n ? n.charAt(0) + n.slice(1).toLowerCase() : '');
+  }
+  function message(m) {
+    var l = [prenom() ? 'Bonjour ' + prenom() + ',' : 'Bonjour,', '', 'Voici mes coordonnées :', '', m.nom];
+    if (m.fonction) l.push(m.fonction);
+    if (m.tel) l.push('Tél. : ' + m.tel);
+    if (m.mail) l.push('Mail : ' + m.mail);
+    if (m.site) l.push(m.site);
+    l.push('', 'À bientôt !');
+    return l.join('\n');
+  }
+  // 06 12 34 56 78 → 33612345678 (WhatsApp veut l'indicatif sans +)
+  function international(t) {
+    var d = t.replace(/[^\d+]/g, '');
+    if (/^\+/.test(d)) return d.slice(1);
+    if (/^00/.test(d)) return d.slice(2);
+    if (/^0\d{9}$/.test(d)) return '33' + d.slice(1);
+    return d;
+  }
+  var iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function ouvrir(url) { window.location.href = url; }
+  document.querySelectorAll('#moi_boutons button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var m = moi();
+      if (!m.nom || (!m.tel && !m.mail)) { $('reglages').open = true; $('moi_nom').focus(); etat('Remplis d\'abord tes coordonnées dans les réglages en bas, puis « Enregistrer les réglages ».', 'err'); return; }
+      var tel = $('c_tel').value.trim(), mail = $('c_mail').value.trim(), texte = message(m), canal = b.dataset.moi;
+      if (canal === 'whatsapp') {
+        if (!window.open('https://wa.me/' + (tel ? international(tel) : '') + '?text=' + encodeURIComponent(texte), '_blank')) ouvrir('https://wa.me/' + (tel ? international(tel) : '') + '?text=' + encodeURIComponent(texte));
+        etat(tel ? 'WhatsApp ouvert vers ' + tel + '.' : 'Pas de téléphone dans la fiche : choisis le contact dans WhatsApp.', 'ok');
+      } else if (canal === 'sms') {
+        ouvrir('sms:' + tel.replace(/[^\d+]/g, '') + (iOS ? '&' : '?') + 'body=' + encodeURIComponent(texte));
+        etat(tel ? 'SMS prêt pour ' + tel + '.' : 'Pas de téléphone dans la fiche : choisis le destinataire dans Messages.', 'ok');
+      } else {
+        ouvrir('mailto:' + encodeURIComponent(mail).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Mes coordonnées – ' + m.nom) + '&body=' + encodeURIComponent(texte));
+        etat(mail ? 'Mail prêt pour ' + mail + '.' : 'Pas d\'adresse dans la fiche : ajoute-la dans ton appli mail.', 'ok');
+      }
+    });
+  });
+
+  // Ma fiche contact (.vcf) : il l'enregistre d'un geste dans son téléphone
+  function vcard(m) {
+    var e = function (v) { return String(v).replace(/[\;,]/g, '\\$&'); };
+    var p = m.nom.trim().split(/\s+/), prenomMoi = p.shift() || '', nomMoi = p.join(' ');
+    var l = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + e(nomMoi) + ';' + e(prenomMoi) + ';;;', 'FN:' + e(m.nom)];
+    if (m.fonction) l.push('TITLE:' + e(m.fonction));
+    if (m.tel) l.push('TEL;TYPE=CELL:' + m.tel.replace(/\s/g, ''));
+    if (m.mail) l.push('EMAIL:' + m.mail);
+    if (m.site) l.push('URL:' + m.site);
+    l.push('END:VCARD');
+    return l.join('\r\n');
+  }
+  var essai = window.File && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'a.vcf', { type: 'text/vcard' })] });
+  if (essai) $('moi_vcard').hidden = false;
+  $('moi_vcard').addEventListener('click', function () {
+    var m = moi();
+    if (!m.nom || (!m.tel && !m.mail)) { $('reglages').open = true; etat('Remplis d\'abord tes coordonnées dans les réglages en bas.', 'err'); return; }
+    var f = new File([vcard(m)], m.nom.replace(/[^\wÀ-ÿ\- ]/g, '') + '.vcf', { type: 'text/vcard' });
+    navigator.share({ files: [f], title: m.nom }).catch(function () {});
+  });
 })();
 </script>
 </body>
