@@ -96,6 +96,7 @@
     <button type="button" data-type="intervention">🏫 Interv.</button>
     <button type="button" data-type="video">🎬 Vidéo</button>
     <button type="button" data-type="sciwrite">🔬 SciWrite</button>
+    <button type="button" data-lien="taches.html">📋 Mes tâches</button>
   </div>
 
   <!-- Article : arrive dans les Brouillons du Séquenceur -->
@@ -432,7 +433,7 @@
     if (t === 'intervention') chargerInterventions();
   }
   document.querySelectorAll('.onglets button').forEach(function (b) {
-    b.addEventListener('click', function () { choisir(b.dataset.type); });
+    b.addEventListener('click', function () { if (b.dataset.lien) { location.href = b.dataset.lien; return; } choisir(b.dataset.type); });
   });
   /* Réseaux cochés pour « Publier directement » : gardés d'un envoi à l'autre */
   function reseauxCoches() {
