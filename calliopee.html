@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calliopée</title>
+<meta name="theme-color" content="#1d1b20">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#141316);--carte:light-dark(#f4f3f6,#1f1e22);--ligne:light-dark(#e3e1e7,#2e2c33);
+  --ink:light-dark(#1d1b20,#ecebef);--doux:light-dark(#6b6872,#a09da8);--tete:#1d1b20;--teteInk:#f3f1f6;
+  --acc:light-dark(#d9483b,#ff7a6b);--ok:light-dark(#2b7a4b,#6fd39a);
+  --s0:#c58b16;--s1:#7a5af5;--s2:#2b86d9;--s3:#2b9a5c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:var(--tete);color:var(--teteInk);padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px}
+header h1{font:600 19px/1.15 Literata,Georgia,serif;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:none;border:0;color:inherit;min-height:44px;min-width:44px;padding:0 8px;font-size:15px;border-radius:10px}
+header button:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stades{position:sticky;top:calc(env(safe-area-inset-top) + 64px);z-index:4;display:flex;gap:5px;padding:10px 10px;background:var(--bg);border-bottom:1px solid var(--ligne);overflow-x:auto}
+.stades button{flex:1 1 0;min-height:44px;border-radius:22px;border:1.5px solid var(--ligne);background:var(--bg);padding:0 8px;font-weight:600;font-size:14px;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:7px}
+.stades button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pastille{width:8px;height:8px;border-radius:50%;flex:none}
+main{max-width:760px;margin:0 auto;padding:12px 14px calc(env(safe-area-inset-bottom) + 90px)}
+.bloc{margin:22px 0 8px;font-weight:700;font-size:13px;color:var(--doux);letter-spacing:.01em}
+.bloc b{display:block;color:var(--ink);font:600 18px/1.25 Literata,Georgia,serif;letter-spacing:0}
+.carte{display:block;width:100%;text-align:left;background:var(--carte);border:0;border-radius:14px;padding:12px 14px;margin:8px 0}
+.carte h3{margin:0;font:600 16px/1.3 Inter,sans-serif}
+.carte p{margin:4px 0 0;color:var(--doux);font:15px/1.45 Literata,Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.carte .mots{float:right;color:var(--doux);font-size:13px;margin-left:8px}
+.carte.absent{background:none;border:1.5px dashed var(--ligne)}
+.ajout{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;border:1.5px dashed var(--ligne);background:none;border-radius:14px;color:var(--doux);font-weight:600;margin:6px 0}
+.vide{color:var(--doux);text-align:center;padding:40px 10px}
+.edit{display:flex;flex-direction:column;gap:10px}
+.edit input,.edit textarea,.champ{width:100%;border:1.5px solid var(--ligne);border-radius:12px;background:var(--bg);padding:10px 12px;font-size:16px}
+.edit .nom{font:600 20px/1.3 Literata,Georgia,serif;border-color:transparent;padding-left:0}
+.edit .texte{min-height:58vh;font:17px/1.7 Literata,Georgia,serif;resize:vertical}
+.edit .note{min-height:70px;font-size:15px}
+.etiquette{font-size:13px;color:var(--doux);font-weight:600;margin:6px 0 -4px}
+.barre{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--ligne);padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:10px;align-items:center}
+.barre .info{flex:1;color:var(--doux);font-size:14px}
+.btn{min-height:46px;padding:0 18px;border-radius:23px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:16px}
+.btn.second{background:var(--carte);color:var(--ink)}
+.btn:disabled{opacity:.45}
+.lien{background:none;border:0;color:var(--acc);font-weight:600;padding:8px 0;min-height:44px;text-align:left}
+.idee{background:var(--carte);border-radius:16px;padding:14px;margin:12px 0}
+.idee h3{margin:0 0 2px;font:600 18px/1.3 Literata,Georgia,serif}
+.idee .cible{font-size:13px;color:var(--doux)}
+.idee textarea{width:100%;border:1.5px solid var(--ligne);border-radius:12px;background:var(--bg);padding:10px 12px;font:16px/1.5 Literata,Georgia,serif;margin-top:10px;min-height:80px}
+.idee .fige{margin-top:10px;color:var(--doux);font-size:14px;font-style:italic}
+.histo{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--ligne);padding:12px 0}
+.histo div{flex:1}
+.histo small{color:var(--doux);display:block}
+.histo .btn{min-height:40px;font-size:14px;padding:0 14px}
+.message{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 82px);z-index:9;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px;font-weight:500;box-shadow:0 6px 24px #0004}
+.message.erreur{background:var(--acc);color:#fff}
+dialog{border:0;border-radius:18px;padding:20px;max-width:420px;width:calc(100% - 28px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 8px;font:600 19px/1.3 Literata,Georgia,serif}
+dialog .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.reglages label{display:block;font-weight:600;margin:16px 0 6px}
+.reglages p{color:var(--doux);font-size:15px}
+.roman{font:600 18px/1.3 Literata,Georgia,serif}
+.stadeAutre{font:15px/1.6 Literata,Georgia,serif;color:var(--doux);background:var(--carte);border-radius:12px;padding:10px 12px;white-space:pre-wrap;max-height:30vh;overflow:auto}
+@media (prefers-reduced-motion:no-preference){.message{animation:monte .18s ease-out}@keyframes monte{from{transform:translateY(12px);opacity:0}}}
+</style>
+</head>
+<body>
+<header>
+  <button id="retour" aria-label="Retour" hidden>←</button>
+  <h1 id="titre">Calliopée</h1>
+  <button id="menuHisto" hidden>Historique</button>
+  <button id="menuReglages" aria-label="Réglages">Réglages</button>
+</header>
+<nav class="stades" id="stades" hidden></nav>
+<main id="vue"><p class="vide">Chargement…</p></main>
+<div class="barre" id="barre" hidden></div>
+<dialog id="dialogue"><h2 id="dTitre"></h2><p id="dTexte"></p><input id="dChamp" class="champ" hidden><div class="actions"><button class="btn second" id="dNon">Annuler</button><button class="btn" id="dOui">OK</button></div></dialog>
+<div id="message" class="message" hidden role="status"></div>
+
+<script id="modele">
+/* Le modèle : des fonctions pures sur le fichier projet.dedale (aucune page, aucun réseau).
+   Le texte d'un stade est un seul document ProseMirror : des nœuds « bloc » (parties,
+   chapitres) qui contiennent des lignes (paragraphes) ; chaque ligne porte au plus un
+   briqueId, et une brique est une suite de lignes contiguës portant le même identifiant. */
+var Modele = (function () {
+  'use strict';
+  function texteLigne(n) {
+    return (n.content || []).map(function (c) {
+      return c.type === 'text' ? c.text : c.type === 'hardBreak' ? ' ' : texteLigne(c);
+    }).join('');
+  }
+  function estBloc(n) { return n && n.type === 'bloc'; }
+  function briqueDe(n) { return (n.attrs && n.attrs.briqueId) || null; }
+  function conteneur(doc, chemin) { var c = doc; for (var i = 0; i < chemin.length; i++) c = c.content[chemin[i]]; return c; }
+
+  /* Le plan d'un stade, dans l'ordre du texte : des en-têtes de bloc et des « suites »
+     (les lignes contiguës d'une même brique, ou du texte libre quand briqueId est vide). */
+  function plan(doc) {
+    var sortie = [];
+    function parcourir(c, chemin, blocs) {
+      var enfants = c.content || [], i = 0;
+      while (i < enfants.length) {
+        var n = enfants[i];
+        if (estBloc(n)) {
+          var id = n.attrs && n.attrs.blocId;
+          sortie.push({ type: 'bloc', blocId: id, profondeur: blocs.length });
+          parcourir(n, chemin.concat(i), blocs.concat(id));
+          i++;
+          continue;
+        }
+        var b = briqueDe(n), debut = i;
+        while (i < enfants.length && !estBloc(enfants[i]) && briqueDe(enfants[i]) === b) i++;
+        sortie.push({ type: 'suite', briqueId: b, chemin: chemin, debut: debut, fin: i, blocs: blocs, profondeur: blocs.length });
+      }
+    }
+    parcourir(doc, [], []);
+    return sortie;
+  }
+  function lignesDeSuite(doc, s) { return conteneur(doc, s.chemin).content.slice(s.debut, s.fin); }
+  function texteSuite(doc, s) { return lignesDeSuite(doc, s).map(texteLigne).join('\n'); }
+  function mots(t) { return (t.match(/\S+/g) || []).length; }
+
+  /* Les nouvelles lignes d'une brique : une ligne inchangée garde son nœud d'origine
+     (avec son gras, son italique…) ; une ligne modifiée devient du texte simple qui garde
+     le type et les attributs de la ligne qu'elle remplace. */
+  function construireLignes(origine, texte, briqueId) {
+    var lignes = texte.replace(/\r/g, '').split('\n');
+    while (lignes.length && !lignes[lignes.length - 1].trim()) lignes.pop();
+    var res = [], p = 0;
+    lignes.forEach(function (t, i) {
+      for (var k = p; k < origine.length; k++) {
+        if (texteLigne(origine[k]) === t) { res.push(origine[k]); p = k + 1; return; }
+      }
+      var modele = origine[i] || null;
+      var attrs = Object.assign({}, (modele && modele.attrs) || {}, { briqueId: briqueId });
+      var n = { type: modele ? modele.type : 'paragraph', attrs: attrs };
+      if (t) n.content = [{ type: 'text', text: t }];
+      res.push(n);
+    });
+    return res;
+  }
+  function ligneVideLibre(n) { return n && !estBloc(n) && !briqueDe(n) && !texteLigne(n); }
+
+  /* Remplace les lignes d'une suite. Un bloc ne reste jamais vide (le schéma exige au moins
+     un enfant) : il garde alors une ligne vide, sans brique. */
+  function remplacerSuite(doc, s, texte) {
+    var c = conteneur(doc, s.chemin);
+    var neuves = construireLignes(c.content.slice(s.debut, s.fin), texte, s.briqueId);
+    c.content.splice.apply(c.content, [s.debut, s.fin - s.debut].concat(neuves));
+    if (!c.content.length) c.content.push({ type: 'paragraph', attrs: { briqueId: null } });
+  }
+
+  function cheminDuBloc(doc, blocId) {
+    function chercher(c, chemin) {
+      var e = c.content || [];
+      for (var i = 0; i < e.length; i++) {
+        if (!estBloc(e[i])) continue;
+        if (e[i].attrs && e[i].attrs.blocId === blocId) return chemin.concat(i);
+        var r = chercher(e[i], chemin.concat(i));
+        if (r) return r;
+      }
+      return null;
+    }
+    return chercher(doc, []);
+  }
+
+  /* Où écrire, dans un stade, une brique qui n'y a encore aucune ligne : juste après la brique
+     qui la précède dans le même bloc à un autre stade, sinon au début de ce bloc, sinon à la
+     fin du bloc parent le plus proche, sinon à la fin du texte. */
+  function emplacement(projet, stadeId, briqueId) {
+    var docs = projet.documentsParStade, cible = docs[stadeId];
+    var pos = {}; (projet.stades || []).forEach(function (s) { pos[s.id] = s.position; });
+    var autres = Object.keys(docs).filter(function (id) { return id !== stadeId; })
+      .sort(function (a, b) { return Math.abs(pos[a] - pos[stadeId]) - Math.abs(pos[b] - pos[stadeId]); });
+    var source = null, idx = -1;
+    for (var a = 0; a < autres.length; a++) {
+      var p = plan(docs[autres[a]]).filter(function (x) { return x.type === 'suite'; });
+      idx = p.findIndex(function (x) { return x.briqueId === briqueId; });
+      if (idx >= 0) { source = p; break; }
+    }
+    if (!source) return { chemin: [], index: cible.content.length };
+    var blocs = source[idx].blocs, interieur = blocs[blocs.length - 1];
+    var planCible = plan(cible).filter(function (x) { return x.type === 'suite'; });
+    for (var k = idx - 1; k >= 0; k--) {
+      var avant = source[k];
+      if (avant.blocs[avant.blocs.length - 1] !== interieur) break;
+      if (!avant.briqueId) continue;
+      for (var j = planCible.length - 1; j >= 0; j--) {
+        var t = planCible[j];
+        if (t.briqueId === avant.briqueId && t.blocs[t.blocs.length - 1] === interieur) return { chemin: t.chemin, index: t.fin };
+      }
+    }
+    for (var b = blocs.length - 1; b >= 0; b--) {
+      var ch = cheminDuBloc(cible, blocs[b]);
+      if (ch) return { chemin: ch, index: b === blocs.length - 1 ? 0 : conteneur(cible, ch).content.length };
+    }
+    return { chemin: [], index: cible.content.length };
+  }
+
+  /* Écrit des lignes pour une brique là où elle n'en avait pas (ou une brique toute neuve). */
+  function insererBrique(doc, ou, briqueId, texte) {
+    var neuves = construireLignes([], texte, briqueId);
+    if (!neuves.length) return;
+    var c = conteneur(doc, ou.chemin);
+    if (c.content.length === 1 && ligneVideLibre(c.content[0])) { c.content = neuves; return; }
+    var i = ou.index;
+    // la dernière ligne vide et libre d'un stade reste la dernière
+    if (i === c.content.length && i > 0 && ligneVideLibre(c.content[i - 1])) i--;
+    c.content.splice.apply(c.content, [i, 0].concat(neuves));
+  }
+
+  function suitesDe(doc, briqueId) { return plan(doc).filter(function (x) { return x.type === 'suite' && x.briqueId === briqueId; }); }
+
+  function nouvelId() {
+    if (globalThis.crypto && globalThis.crypto.randomUUID) return globalThis.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
+
+  return { texteLigne: texteLigne, plan: plan, texteSuite: texteSuite, lignesDeSuite: lignesDeSuite, mots: mots,
+    construireLignes: construireLignes, remplacerSuite: remplacerSuite, emplacement: emplacement,
+    insererBrique: insererBrique, suitesDe: suitesDe, cheminDuBloc: cheminDuBloc, nouvelId: nouvelId };
+})();
+if (typeof module !== 'undefined') module.exports = Modele;
+</script>
+
+<script>
+{
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lire = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const ecrire = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} };
+// Mêmes clés que Calliopée sur le PC (src/github/reception.ts).
+const CLE_DEPOT = 'calliopee.github.depot', CLE_JETON = 'calliopee.github.jeton';
+const DEPOT_PAR_DEFAUT = 'antoninatger/calliopee-textes';
+const FICHIER = 'projet.dedale';
+const COULEURS = ['var(--s0)', 'var(--s1)', 'var(--s2)', 'var(--s3)'];
+
+const S = { vue: 'romans', romans: null, roman: null, projet: null, sha: null, stade: null, edition: null, histo: null, occupe: false };
+
+// ---------- GitHub ----------
+const conf = () => ({ depot: (lire(CLE_DEPOT) || DEPOT_PAR_DEFAUT).replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/\/+$/, ''), jeton: lire(CLE_JETON) });
+const chemin = (...p) => p.map(encodeURIComponent).join('/');
+async function gh(url, { methode = 'GET', corps = null, brut = false } = {}) {
+  const c = conf();
+  const [proprio, nom] = c.depot.split('/');
+  let r;
+  try {
+    r = await fetch('https://api.github.com/repos/' + encodeURIComponent(proprio) + '/' + encodeURIComponent(nom) + url, {
+      method: methode, cache: 'no-store',
+      headers: Object.assign({ Authorization: 'Bearer ' + c.jeton, Accept: brut ? 'application/vnd.github.raw' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, corps ? { 'Content-Type': 'application/json' } : {}),
+      body: corps ? JSON.stringify(corps) : undefined,
+    });
+  } catch (e) { throw new Error('Pas de connexion à GitHub. Ton texte reste sur le téléphone.'); }
+  if (!r.ok) {
+    let m = ''; try { m = (await r.json()).message || ''; } catch (e) {}
+    const err = new Error(r.status === 401 ? 'GitHub refuse la clé : vérifie-la dans Réglages.'
+      : r.status === 404 ? 'Dépôt ou fichier introuvable (ou la clé n’y a pas accès).'
+      : r.status === 409 || r.status === 422 && /sha/i.test(m) ? 'Le texte a changé ailleurs entre-temps.'
+      : 'GitHub a répondu ' + r.status + (m ? ' : ' + m : ''));
+    err.statut = r.status; throw err;
+  }
+  return brut ? r.text() : r.json();
+}
+function b64(texte) {
+  const octets = new TextEncoder().encode(texte);
+  let s = '';
+  for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode.apply(null, octets.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function listerRomans() {
+  let liste;
+  try { liste = await gh('/contents/'); } catch (e) { if (e.statut === 404 || e.statut === 409) return []; throw e; }
+  return liste.filter(e => e.type === 'dir' && !e.name.startsWith('.')).map(e => e.name).sort((a, b) => a.localeCompare(b, 'fr'));
+}
+async function chargerRoman(roman) {
+  const dossier = await gh('/contents/' + chemin(roman));
+  const f = Array.isArray(dossier) && dossier.find(e => e.name === FICHIER);
+  if (!f) throw new Error('Ce dossier n’a pas de ' + FICHIER + ' : envoie-le d’abord depuis Calliopée sur le PC.');
+  const texte = await gh('/git/blobs/' + f.sha, { brut: true });
+  return { projet: JSON.parse(texte), sha: f.sha };
+}
+async function envoyer(texte, message) {
+  const r = await gh('/contents/' + chemin(S.roman, FICHIER), { methode: 'PUT', corps: { message, content: b64(texte), sha: S.sha } });
+  S.sha = r.content.sha;
+}
+
+// ---------- petits outils d'interface ----------
+let minuterie = 0;
+function dire(texte, erreur) {
+  const m = $('message'); m.textContent = texte; m.className = 'message' + (erreur ? ' erreur' : ''); m.hidden = false;
+  clearTimeout(minuterie); minuterie = setTimeout(() => { m.hidden = true; }, erreur ? 7000 : 3000);
+}
+function demander({ titre, texte = '', champ = null, oui = 'OK', non = 'Annuler' }) {
+  return new Promise(res => {
+    const d = $('dialogue');
+    $('dTitre').textContent = titre; $('dTexte').textContent = texte; $('dTexte').hidden = !texte;
+    $('dChamp').hidden = champ === null; $('dChamp').value = champ || '';
+    $('dOui').textContent = oui; $('dNon').textContent = non;
+    const fin = v => { d.close(); $('dOui').onclick = $('dNon').onclick = null; res(v); };
+    $('dOui').onclick = () => fin(champ === null ? true : $('dChamp').value.trim());
+    $('dNon').onclick = () => fin(false);
+    d.oncancel = e => { e.preventDefault(); fin(false); };
+    d.showModal();
+    if (champ !== null) $('dChamp').focus();
+  });
+}
+const dateFr = iso => new Date(iso).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const stadesTries = () => (S.projet.stades || []).slice().sort((a, b) => a.position - b.position);
+const estStadeIdee = st => !S.projet.documentsParStade[st.id];
+const nomStade = st => st.nom.charAt(0).toUpperCase() + st.nom.slice(1);
+const brique = id => S.projet.briques.find(b => b.id === id);
+const bloc = id => (S.projet.blocs || []).find(b => b.id === id);
+const cleBrouillon = (stadeId, briqueId) => 'calliopee.tel.brouillon.' + S.roman + '.' + stadeId + '.' + briqueId;
+
+// ---------- rendu ----------
+function rendre() {
+  const v = S.vue;
+  $('retour').hidden = false;
+  $('retour').setAttribute('aria-label', v === 'romans' ? 'Retour à Mes dictées' : 'Retour');
+  $('menuHisto').hidden = !S.roman || v === 'historique' || v === 'reglages';
+  $('titre').textContent = S.roman && v !== 'romans' ? S.roman : 'Calliopée';
+  $('stades').hidden = !(S.projet && (v === 'plan' || v === 'idees'));
+  $('barre').hidden = true;
+  if (!$('stades').hidden) rendreStades();
+  ({ romans: rendreRomans, reglages: rendreReglages, plan: rendrePlan, idees: rendreIdees, editeur: rendreEditeur, historique: rendreHistorique })[v]();
+}
+
+function rendreStades() {
+  $('stades').innerHTML = stadesTries().map((st, i) =>
+    `<button data-stade="${esc(st.id)}" aria-pressed="${st.id === S.stade}"><span class="pastille" style="background:${COULEURS[i % 4]}"></span>${esc(nomStade(st))}</button>`).join('');
+}
+
+function rendreReglages() {
+  const c = conf();
+  $('vue').innerHTML = `<div class="reglages">
+    <p>La page lit et écrit tes romans dans ton dépôt GitHub privé. Rien n’est gardé ailleurs que là et dans ce téléphone.</p>
+    <label for="rDepot">Dépôt des textes</label>
+    <input id="rDepot" class="champ" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(c.depot)}">
+    <label for="rJeton">Clé GitHub</label>
+    <input id="rJeton" class="champ" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…" value="${esc(c.jeton)}">
+    <p>La même clé que dans Calliopée sur le PC (bouton « Téléphone »). Pour en créer une :
+      <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Paramètres → Jetons</a>,
+      accès au seul dépôt des textes, droit « Contents » en lecture et écriture.</p>
+    <button class="btn" id="rOk">Enregistrer</button>
+  </div>`;
+}
+
+function rendreRomans() {
+  if (!S.romans) { $('vue').innerHTML = '<p class="vide">Chargement de tes romans…</p>'; return; }
+  $('vue').innerHTML = S.romans.length
+    ? S.romans.map(r => `<button class="carte" data-roman="${esc(r)}"><span class="roman">${esc(r)}</span></button>`).join('')
+    : '<p class="vide">Aucun roman dans le dépôt pour l’instant. Sur le PC, ouvre ton roman dans Calliopée et clique sur « Téléphone », puis « Envoyer au téléphone ».</p>';
+}
+
+function rendrePlan() {
+  const doc = S.projet.documentsParStade[S.stade];
+  const elements = Modele.plan(doc);
+  const presentes = new Set();
+  let h = '';
+  elements.forEach(e => {
+    if (e.type === 'bloc') {
+      const b = bloc(e.blocId) || {};
+      h += `<div class="bloc" style="margin-left:${Math.min(e.profondeur, 3) * 10}px">${esc(b.type || 'Bloc')}<b>${esc(b.nom || 'Sans nom')}</b></div>`;
+      return;
+    }
+    const texte = Modele.texteSuite(doc, e);
+    if (!e.briqueId && !texte.trim()) return;
+    if (e.briqueId) presentes.add(e.briqueId);
+    const b = e.briqueId ? brique(e.briqueId) || {} : {};
+    const titre = e.briqueId ? (b.nom || 'Passage sans nom') : 'Texte hors passage';
+    const ref = e.chemin.join('.') + ':' + e.debut + ':' + e.fin;
+    h += `<button class="carte" data-suite="${esc(ref)}" style="margin-left:${Math.min(e.profondeur, 3) * 10}px">
+      <span class="mots">${Modele.mots(texte)} mots</span><h3>${esc(titre)}</h3><p>${esc(texte.slice(0, 220) || '(vide)')}</p></button>`;
+  });
+  const absentes = S.projet.briques.filter(b => !presentes.has(b.id));
+  if (absentes.length) {
+    h += `<div class="bloc">Pas encore écrits à ce stade<b>${absentes.length} passage${absentes.length > 1 ? 's' : ''}</b></div>`;
+    h += absentes.map(b => `<button class="carte absent" data-absente="${esc(b.id)}"><h3>${esc(b.nom || 'Passage sans nom')}</h3>${b.note ? `<p>${esc(b.note)}</p>` : ''}</button>`).join('');
+  }
+  h = '<button class="ajout" data-nouvelle="">+ Nouveau passage</button>' + h;
+  $('vue').innerHTML = h || '<p class="vide">Rien d’écrit à ce stade.</p>';
+}
+
+function cibleIdee(c) {
+  if (!c || c.type === 'projet') return 'Tout le roman';
+  if (c.type === 'brique') return 'Passage : ' + ((brique(c.id) || {}).nom || 'sans nom');
+  if (c.type === 'bloc') return ((bloc(c.id) || {}).type || 'Bloc') + ' : ' + ((bloc(c.id) || {}).nom || 'sans nom');
+  if (c.type === 'balise') return 'Balise : ' + (((S.projet.balises || []).find(b => b.id === c.id) || {}).nom || '');
+  return '';
+}
+function rendreIdees() {
+  const idees = S.projet.idees || [];
+  let h = '<button class="ajout" id="nouvelleIdee">+ Nouvelle idée</button>';
+  h += idees.slice().reverse().map(idee => {
+    const noeuds = (idee.scene && idee.scene.noeuds) || [];
+    const champs = noeuds.map(n => {
+      const d = n.donnees || {};
+      if (d.type === 'note') return `<textarea data-idee="${esc(idee.id)}" data-noeud="${esc(n.id)}" aria-label="Note">${esc(d.texte)}</textarea>`;
+      if (d.type === 'liste') return `<textarea data-idee="${esc(idee.id)}" data-noeud="${esc(n.id)}" data-liste="1" aria-label="Liste, un élément par ligne">${esc((d.items || []).join('\n'))}</textarea>`;
+      return `<div class="fige">${d.type === 'doodle' ? 'Un dessin' : 'Un élément'} (à voir sur le PC)</div>`;
+    }).join('');
+    return `<div class="idee"><h3>${esc(idee.nom || 'Idée sans nom')}</h3><div class="cible">${esc(cibleIdee(idee.cible))}</div>${champs}
+      <button class="lien" data-ajoutnote="${esc(idee.id)}">+ Ajouter une note</button></div>`;
+  }).join('');
+  if (!idees.length) h += '<p class="vide">Pas encore d’idée dans ce roman.</p>';
+  $('vue').innerHTML = h;
+  barreEnregistrer('idees');
+}
+
+function rendreEditeur() {
+  const e = S.edition;
+  const st = S.projet.stades.find(s => s.id === e.stadeId);
+  const b = e.briqueId ? brique(e.briqueId) : null;
+  const autres = e.briqueId ? stadesTries().filter(s => s.id !== e.stadeId && !estStadeIdee(s)).map(s => {
+    const t = Modele.suitesDe(S.projet.documentsParStade[s.id], e.briqueId).map(x => Modele.texteSuite(S.projet.documentsParStade[s.id], x)).join('\n');
+    return t.trim() ? { s, t } : null;
+  }).filter(Boolean) : [];
+  $('vue').innerHTML = `<div class="edit">
+    <div class="etiquette">${esc(nomStade(st))}${e.nouvelle ? ' · nouveau passage' : ''}</div>
+    ${e.nouvelle ? `<label class="etiquette" for="eOu">Où le ranger</label><select id="eOu" class="champ">${optionsBlocs(e.blocId)}</select>` : ''}
+    ${e.briqueId ? `<input id="eNom" class="nom" aria-label="Nom du passage" placeholder="Nom du passage" value="${esc(e.nom)}">` : '<div class="etiquette">Texte hors passage</div>'}
+    <textarea id="eTexte" class="texte" aria-label="Texte" placeholder="Écris ici. Une ligne par paragraphe.">${esc(e.texte)}</textarea>
+    ${e.briqueId ? `<div class="etiquette">Note</div><textarea id="eNote" class="note" aria-label="Note du passage">${esc(e.note)}</textarea>` : ''}
+    ${autres.map((a, i) => `<details><summary class="lien">Ce passage au stade ${esc(a.s.nom)}</summary>
+      <div class="stadeAutre">${esc(a.t)}</div>
+      <button class="lien" data-reprendre="${i}">Reprendre ce texte ici</button></details>`).join('')}
+  </div>`;
+  S.edition.autres = autres;
+  barreEnregistrer('editeur');
+  majCompte();
+}
+function optionsBlocs(choisi) {
+  const blocs = Modele.plan(S.projet.documentsParStade[S.edition.stadeId]).filter(x => x.type === 'bloc');
+  return blocs.map(x => { const b = bloc(x.blocId) || {};
+    return `<option value="${esc(x.blocId)}"${x.blocId === choisi ? ' selected' : ''}>${'\u00a0\u00a0'.repeat(x.profondeur)}${esc((b.type ? b.type + ' : ' : '') + (b.nom || 'sans nom'))}</option>`; }).join('')
+    + `<option value=""${!choisi ? ' selected' : ''}>À la fin du texte</option>`;
+}
+function majCompte() {
+  const t = $('eTexte'); if (!t) return;
+  const info = $('barre').querySelector('.info'); if (info) info.textContent = Modele.mots(t.value) + ' mots' + (S.edition.change ? ' · non enregistré' : '');
+}
+function barreEnregistrer(contexte) {
+  const bar = $('barre'); bar.hidden = false;
+  bar.innerHTML = `<span class="info">${contexte === 'idees' ? (S.ideesChangees ? 'Modifications non enregistrées' : '') : ''}</span><button class="btn" id="enregistrer">Enregistrer</button>`;
+}
+
+function rendreHistorique() {
+  if (!S.histo) { $('vue').innerHTML = '<p class="vide">Chargement de l’historique…</p>'; return; }
+  $('vue').innerHTML = `<p style="color:var(--doux)">Chaque enregistrement, du téléphone ou du PC, est une version. Revenir à une version en crée une nouvelle : rien n’est effacé, tu peux toujours revenir en avant.</p>` +
+    S.histo.map((c, i) => `<div class="histo"><div>${esc(c.commit.message.split('\n')[0])}<small>${esc(dateFr(c.commit.author.date))}${i === 0 ? ' · version actuelle' : ''}</small></div>
+      ${i === 0 ? '' : `<button class="btn second" data-version="${esc(c.sha)}" data-date="${esc(c.commit.author.date)}">Revenir ici</button>`}</div>`).join('');
+}
+
+// ---------- gestes ----------
+async function aller(vue) {
+  S.vue = vue; rendre(); scrollTo(0, 0);
+  try {
+    if (vue === 'romans' && !S.romans) { S.romans = await listerRomans(); rendre(); }
+    if (vue === 'historique' && !S.histo) {
+      S.histo = await gh('/commits?per_page=40&path=' + encodeURIComponent(S.roman + '/' + FICHIER)); rendre();
+    }
+  } catch (e) { dire(e.message, true); if (vue === 'romans') $('vue').innerHTML = `<p class="vide">${esc(e.message)}</p>`; }
+}
+async function ouvrirRoman(roman) {
+  $('vue').innerHTML = '<p class="vide">Ouverture…</p>';
+  try {
+    const r = await chargerRoman(roman);
+    S.roman = roman; S.projet = r.projet; S.sha = r.sha; S.histo = null; S.ideesChangees = false;
+    ecrire('calliopee.tel.dernier', roman);
+    const textes = stadesTries().filter(s => !estStadeIdee(s));
+    if (!S.stade || !S.projet.stades.some(s => s.id === S.stade)) S.stade = (textes[0] || stadesTries()[0]).id;
+    aller(estStadeIdee(S.projet.stades.find(s => s.id === S.stade)) ? 'idees' : 'plan');
+  } catch (e) { dire(e.message, true); aller('romans'); }
+}
+async function recharger() { const r = await chargerRoman(S.roman); S.projet = r.projet; S.sha = r.sha; S.histo = null; }
+
+function ouvrirEditeur({ briqueId, suite, nouvelle, blocId }) {
+  const doc = S.projet.documentsParStade[S.stade];
+  const b = briqueId ? brique(briqueId) : null;
+  let texte = suite ? Modele.texteSuite(doc, suite) : '';
+  const cle = cleBrouillon(S.stade, briqueId || (suite ? 'libre' + suite.chemin.join('.') + ':' + suite.debut : 'neuf'));
+  const brouillon = lire(cle);
+  S.edition = { stadeId: S.stade, briqueId, suite, nouvelle, blocId, cle, origine: texte,
+    nom: b ? b.nom || '' : '', note: b ? b.note || '' : '', texte: brouillon || texte, change: !!brouillon && brouillon !== texte };
+  aller('editeur');
+  if (brouillon && brouillon !== texte) dire('Texte non enregistré repris de ta dernière visite.');
+}
+
+async function enregistrerEdition() {
+  const e = S.edition;
+  const texte = $('eTexte').value, nom = $('eNom') ? $('eNom').value.trim() : '', note = $('eNote') ? $('eNote').value : '';
+  if (S.occupe) return; S.occupe = true; $('enregistrer').disabled = true;
+  const copie = structuredClone(S.projet);
+  const doc = copie.documentsParStade[e.stadeId];
+  try {
+    if (e.nouvelle) {
+      e.blocId = $('eOu') ? $('eOu').value || null : e.blocId;
+      copie.briques.push({ id: e.briqueId, nom: nom || undefined, note });
+      const ch = e.blocId ? Modele.cheminDuBloc(doc, e.blocId) : [];
+      const c = ch ? ch.reduce((n, i) => n.content[i], doc) : doc;
+      Modele.insererBrique(doc, { chemin: ch || [], index: c.content.length }, e.briqueId, texte);
+    } else if (e.suite) {
+      // relire la suite dans la copie : même chemin, mêmes bornes
+      Modele.remplacerSuite(doc, e.suite, texte);
+    } else {
+      Modele.insererBrique(doc, Modele.emplacement(copie, e.stadeId, e.briqueId), e.briqueId, texte);
+    }
+    if (e.briqueId) {
+      const b = copie.briques.find(x => x.id === e.briqueId);
+      if (b) { if (nom) b.nom = nom; else delete b.nom; b.note = note; }
+    }
+    copie.meta.modifiedAt = new Date().toISOString();
+    const st = copie.stades.find(s => s.id === e.stadeId);
+    await envoyer(JSON.stringify(copie), 'Téléphone : « ' + (nom || 'passage') + ' » (' + st.nom + ')');
+    S.projet = copie; S.histo = null;
+    ecrire(e.cle, '');
+    dire('Enregistré sur GitHub.');
+    aller('plan');
+  } catch (err) {
+    ecrire(e.cle, texte);
+    if (err.statut === 409 || err.statut === 422) {
+      try { await recharger(); } catch (x) {}
+      dire('Le roman a changé ailleurs (PC ?). Je l’ai rechargé ; ton texte est gardé : rouvre le passage pour le reprendre.', true);
+      aller('plan');
+    } else dire(err.message, true);
+  } finally { S.occupe = false; const b = $('enregistrer'); if (b) b.disabled = false; }
+}
+
+async function enregistrerIdees() {
+  if (S.occupe) return; S.occupe = true; $('enregistrer').disabled = true;
+  try {
+    S.projet.meta.modifiedAt = new Date().toISOString();
+    await envoyer(JSON.stringify(S.projet), 'Téléphone : idées');
+    S.ideesChangees = false; S.histo = null; dire('Idées enregistrées sur GitHub.'); rendre();
+  } catch (err) {
+    if (err.statut === 409 || err.statut === 422) dire('Le roman a changé ailleurs. Copie tes idées avant de recharger (Historique → retour).', true);
+    else dire(err.message, true);
+  } finally { S.occupe = false; const b = $('enregistrer'); if (b) b.disabled = false; }
+}
+
+async function revenirA(sha, date) {
+  if (!await demander({ titre: 'Revenir à cette version ?', texte: 'Le roman reprend son état du ' + dateFr(date) + '. La version actuelle reste dans l’historique.', oui: 'Revenir' })) return;
+  try {
+    const texte = await gh('/contents/' + chemin(S.roman, FICHIER) + '?ref=' + encodeURIComponent(sha), { brut: true });
+    await envoyer(texte, 'Téléphone : retour à la version du ' + dateFr(date));
+    S.projet = JSON.parse(texte); S.histo = null;
+    dire('C’est fait. Le PC le récupérera au prochain « Récupérer du téléphone ».');
+    aller('historique');
+  } catch (e) { dire(e.message, true); }
+}
+
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest('button,[data-roman]');
+  if (!t) return;
+  const d = t.dataset;
+  if (t.id === 'menuReglages') return aller('reglages');
+  if (t.id === 'menuHisto') return aller('historique');
+  if (t.id === 'retour') {
+    if (S.vue === 'editeur' && S.edition && S.edition.change && $('eTexte').value !== S.edition.origine) {
+      ecrire(S.edition.cle, $('eTexte').value);
+      dire('Pas encore enregistré : ton texte est gardé sur le téléphone.');
+    }
+    if (S.vue === 'romans' || S.vue === 'reglages' && !conf().jeton) { location.href = './'; return; }
+    if (S.vue === 'plan' || S.vue === 'idees') return aller('romans');
+    if (S.vue === 'reglages' && !S.roman) return aller('romans');
+    return aller(S.projet ? (estStadeIdee(S.projet.stades.find(s => s.id === S.stade)) ? 'idees' : 'plan') : 'romans');
+  }
+  if (t.id === 'rOk') {
+    ecrire(CLE_DEPOT, $('rDepot').value.trim()); ecrire(CLE_JETON, $('rJeton').value.trim());
+    S.romans = null; S.roman = null; S.projet = null; dire('Réglages enregistrés.'); return aller('romans');
+  }
+  if (d.roman) return ouvrirRoman(d.roman);
+  if (d.stade) {
+    if (S.vue === 'idees' && S.ideesChangees && !await demander({ titre: 'Quitter sans enregistrer les idées ?', oui: 'Quitter' })) return;
+    S.stade = d.stade; S.ideesChangees = false;
+    return aller(estStadeIdee(S.projet.stades.find(s => s.id === d.stade)) ? 'idees' : 'plan');
+  }
+  if (d.suite) {
+    const [ch, debut, fin] = d.suite.split(':');
+    const suite = Modele.plan(S.projet.documentsParStade[S.stade]).find(x => x.type === 'suite' && x.chemin.join('.') === ch && x.debut === +debut && x.fin === +fin);
+    return ouvrirEditeur({ briqueId: suite.briqueId, suite });
+  }
+  if (d.absente) return ouvrirEditeur({ briqueId: d.absente });
+  if (d.nouvelle !== undefined) {
+    const blocs = Modele.plan(S.projet.documentsParStade[S.stade]).filter(x => x.type === 'bloc');
+    return ouvrirEditeur({ briqueId: Modele.nouvelId(), nouvelle: true, blocId: blocs.length ? blocs[blocs.length - 1].blocId : null });
+  }
+  if (d.reprendre !== undefined) {
+    const a = S.edition.autres[+d.reprendre];
+    const zone = $('eTexte');
+    if (zone.value.trim() && !await demander({ titre: 'Remplacer ton texte ?', texte: 'Le texte du stade ' + a.s.nom + ' prend sa place (rien n’est enregistré tant que tu n’appuies pas sur Enregistrer).', oui: 'Remplacer' })) return;
+    zone.value = a.t; S.edition.change = true; majCompte(); zone.focus(); return;
+  }
+  if (t.id === 'enregistrer') return S.vue === 'editeur' ? enregistrerEdition() : enregistrerIdees();
+  if (t.id === 'nouvelleIdee') {
+    const nom = await demander({ titre: 'Nouvelle idée', texte: 'Son nom (tu écriras la note juste après).', champ: '', oui: 'Créer' });
+    if (nom === false) return;
+    S.projet.idees = S.projet.idees || [];
+    S.projet.idees.push({ id: Modele.nouvelId(), nom: nom || undefined, cible: { type: 'projet' },
+      scene: { noeuds: [{ id: Modele.nouvelId(), position: { x: 40, y: 40 }, donnees: { type: 'note', texte: '', coche: false } }], liens: [] } });
+    S.ideesChangees = true; rendre();
+    const premier = $('vue').querySelector('textarea'); if (premier) premier.focus();
+    return;
+  }
+  if (d.ajoutnote) {
+    const idee = S.projet.idees.find(i => i.id === d.ajoutnote);
+    const noeuds = idee.scene.noeuds;
+    const y = noeuds.reduce((m, n) => Math.max(m, (n.position && n.position.y) || 0), 0) + 220;
+    noeuds.push({ id: Modele.nouvelId(), position: { x: 40, y: noeuds.length ? y : 40 }, donnees: { type: 'note', texte: '', coche: false } });
+    S.ideesChangees = true; rendre();
+    const zones = $('vue').querySelectorAll(`textarea[data-idee="${CSS.escape(idee.id)}"]`); if (zones.length) zones[zones.length - 1].focus();
+    return;
+  }
+  if (d.version) return revenirA(d.version, d.date);
+});
+
+document.addEventListener('input', ev => {
+  const z = ev.target;
+  if (z.id === 'eTexte' || z.id === 'eNom' || z.id === 'eNote') {
+    S.edition.change = true;
+    if (z.id === 'eTexte') { ecrire(S.edition.cle, z.value); majCompte(); }
+    return;
+  }
+  if (z.dataset && z.dataset.noeud) {
+    const idee = S.projet.idees.find(i => i.id === z.dataset.idee);
+    const n = idee && idee.scene.noeuds.find(x => x.id === z.dataset.noeud);
+    if (!n) return;
+    if (z.dataset.liste) n.donnees.items = z.value.split('\n').filter(l => l.trim()); else n.donnees.texte = z.value;
+    if (!S.ideesChangees) { S.ideesChangees = true; const info = $('barre').querySelector('.info'); if (info) info.textContent = 'Modifications non enregistrées'; }
+  }
+});
+
+addEventListener('beforeunload', e => { if (S.ideesChangees || (S.edition && S.vue === 'editeur' && S.edition.change)) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- démarrage ----------
+if (!conf().jeton) aller('reglages');
+else {
+  const dernier = lire('calliopee.tel.dernier');
+  if (dernier) ouvrirRoman(dernier); else aller('romans');
+}
+}
+</script>
+</body>
+</html>
