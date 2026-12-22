@@ -70,6 +70,11 @@
   .msg.err{ border-color:var(--red-light); color:#f3c0c0; }
   .toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:var(--surface2); border:1px solid var(--accent-dim); color:var(--accent-light); padding:9px 16px; border-radius:8px; font-size:13px; z-index:20; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
   .toast.show{ opacity:1; }
+  .pjs{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .pjs:empty{ display:none; }
+  .pj{ background:var(--surface2); border:1px solid var(--border2); border-radius:6px; padding:4px 8px; font-size:12.5px; color:var(--text); display:inline-flex; align-items:center; gap:6px; max-width:100%; }
+  .pj span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pj button{ background:none; border:0; color:var(--muted); font-size:14px; padding:0 2px; }
 </style>
 </head>
 <body>
@@ -87,15 +92,19 @@
   <div style="display:flex;gap:8px"><select class="in" id="nCat"></select><select class="in" id="nPrio">
     <option value="low">Faible</option><option value="normal" selected>Normale</option><option value="high">Haute</option><option value="critical">Critique</option></select></div>
   <textarea class="in" id="nNotes" placeholder="Notes (facultatif)"></textarea>
+  <div><button class="ghost" id="nPj" type="button" style="width:100%">📎 Joindre un fichier…</button>
+    <div class="pjs" id="nPjListe"></div></div>
   <button class="go" id="nGo">Ajouter</button>
   <button class="ghost" id="nX">Annuler</button>
 </div></div>
+<input type="file" id="pjInput" multiple hidden>
 <div class="toast" id="toast"></div>
 <script>
 // Tâches sur le téléphone (19/12/2026). Même dépôt privé et même clé que « Mes dictées » (même adresse,
 // donc mêmes réglages : dictees_compte, dictees_depot, dictees_cle).
 //   · lit taches/etat.json, que le PC (serveur du Hub) met à jour dès qu'une tâche change ;
-//   · chaque action (ajouter, cocher, changer la date) part en un petit fichier dans taches/telephone/,
+//   · chaque action (ajouter, cocher, changer la date, joindre un fichier) part en un petit fichier dans taches/telephone/,
+//     (les fichiers joints d'abord dans taches/fichiers/),
 //     que le PC applique à tasks.json dans la minute, puis efface. PC éteint : elles attendent.
 // Rien n'est gardé ailleurs que dans ce téléphone (copie de la dernière lecture) et dans le dépôt privé.
 (() => {
@@ -136,8 +145,30 @@ async function charger(){
   }catch(e){ ERR = String(e.message || e); }
   draw();
 }
-async function envoyer(op){
+// Pièces jointes (22/12/2026) : chaque fichier part d'abord dans taches/fichiers/ du dépôt privé ;
+// l'opération donne leurs chemins, le PC les range à côté de tasks.json et les efface du dépôt.
+const PJ_MAX = 25 * 1024 * 1024;
+const enB64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
+const nomSur = n => String(n || "fichier").replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, "_").slice(-80);
+async function deposerFichiers(fichiers){
+  const pieces = [];
+  for(let i = 0; i < fichiers.length; i++){
+    const f = fichiers[i];
+    toast(`Envoi du fichier ${i + 1} sur ${fichiers.length}…`);
+    const chemin = "taches/fichiers/" + Date.now() + "-" + Math.random().toString(36).slice(2, 6) + "-" + nomSur(f.name);
+    const r = await fetch(url(chemin), { method: "PUT", headers: { Authorization: "Bearer " + conf().cle, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+      body: JSON.stringify({ message: "pièce jointe de tâche depuis le téléphone", content: await enB64(f) }) });
+    if(!r.ok) throw new Error("fichier « " + f.name + " » : GitHub a répondu " + r.status);
+    pieces.push({ nom: f.name, chemin, taille: f.size, type: f.type || "" });
+  }
+  return pieces;
+}
+async function envoyer(op, fichiers){
   if(!conf().cle){ toast("Pas de clé GitHub : règle-la dans « Mes dictées »"); return false; }
+  if(fichiers && fichiers.length){
+    try{ op.pieces = await deposerFichiers(fichiers); }
+    catch(e){ toast("Pas envoyé : " + (e.message || e)); return false; }
+  }
   const nom = Date.now() + "-" + Math.random().toString(36).slice(2, 7) + ".json";
   const a = { nom, ts: Date.now(), op };
   ATTENTE.push(a); localStorage.setItem(ATT, JSON.stringify(ATTENTE)); draw();
@@ -157,10 +188,12 @@ function taches(){
   const out = (E && E.tasks || []).map(t => ({ ...t, subtasks: (t.subtasks || []).map(s => ({ ...s })) }));
   for(const a of ATTENTE){
     const o = a.op;
-    if(o.op === "ajouter") out.push({ id: "att:" + a.nom, titre: o.titre, status: "todo", horizon: o.horizon || "none", horizonSetAt: iso(new Date(a.ts)), dateStart: o.dateStart, priority: o.priority, catId: o.catId, notes: o.notes, attente: true });
+    const pjs = (o.pieces || []).map(p => p.nom);
+    if(o.op === "ajouter") out.push({ id: "att:" + a.nom, titre: o.titre, status: "todo", horizon: o.horizon || "none", horizonSetAt: iso(new Date(a.ts)), dateStart: o.dateStart, priority: o.priority, catId: o.catId, notes: o.notes, pj: pjs, attente: true });
     else { const t = out.find(x => x.id === o.id); if(!t) continue; t.attente = true;
       if(o.op === "modifier"){ Object.assign(t, o.patch); if(o.patch.horizon) t.horizonSetAt = iso(new Date(a.ts)); }
-      if(o.op === "sous"){ const s = t.subtasks.find(x => x.id === o.sid); if(s) s.done = o.fait; } }
+      if(o.op === "sous"){ const s = t.subtasks.find(x => x.id === o.sid); if(s) s.done = o.fait; }
+      if(o.op === "joindre") t.pj = (t.pj || []).concat(pjs); }
   }
   return out;
 }
@@ -206,6 +239,7 @@ function carte(t){
   if(c) tags.push(`<span class="tag"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span>`);
   if(t.interventionLabel) tags.push(`<span class="tag">${esc(t.interventionLabel)}</span>`);
   if(subs.length) tags.push(`<span class="tag">☑ ${subs.filter(s => s.done).length}/${subs.length}</span>`);
+  if((t.pj || []).length) tags.push(`<span class="tag">📎 ${t.pj.length}</span>`);
   if(t.attente) tags.push(`<span class="tag">⏳ vers le PC</span>`);
   let h = `<div class="card p-${esc(t.priority || "normal")}${open(t) ? "" : " done"}${t.attente ? " wait" : ""}">
     <div class="row"><button class="ck${t.sw || String(t.id).startsWith("att:") ? " ro" : ""}" data-ck="${esc(t.id)}">${open(t) ? "" : "✓"}</button>
@@ -214,8 +248,10 @@ function carte(t){
     h += `<div class="more">`;
     if(t.sw) h += `<div class="notes">${esc(t.texte ? "Dans « " + t.texte + " ». " : "")}Cette tâche vient de SciWrite : elle se coche dans SciWrite.</div>`;
     if(t.notes) h += `<div class="notes">${esc(t.notes)}</div>`;
+    if((t.pj || []).length) h += `<div><div class="lbl" style="margin-bottom:6px">Pièces jointes</div><div class="pjs">${t.pj.map(n => `<span class="pj">📎 <span>${esc(n)}</span></span>`).join("")}</div></div>`;
     if(subs.length) h += subs.map(s => `<label class="sub${s.done ? " done" : ""}"><input type="checkbox" data-sub="${esc(t.id)}|${esc(s.id)}"${s.done ? " checked" : ""}><span>${esc(s.titre)}</span></label>`).join("");
     if(!t.sw && !String(t.id).startsWith("att:")) h += `<div><div class="lbl" style="margin-bottom:6px">Déplacer à</div><div class="chips">${[["today", "Aujourd'hui"], ["tomorrow", "Demain"], ["nextworkday", "Jour ouvré"], ["week", "Semaine"], ["none", "Sans date"]].map(([k, l]) => `<button class="chip${t.horizon === k ? " on" : ""}" data-move="${esc(t.id)}|${k}">${l}</button>`).join("")}<label class="chip">Date…<input type="date" data-movedate="${esc(t.id)}"></label></div></div>`;
+    if(!t.sw && !String(t.id).startsWith("att:")) h += `<div><button class="chip" data-joindre="${esc(t.id)}">📎 Joindre un fichier…</button></div>`;
     h += `</div>`;
   }
   return h + `</div>`;
@@ -269,6 +305,9 @@ document.addEventListener("click", async e => {
     if(open(t)) toast("✓ Faite"); return;
   }
   if(b.dataset.move){ const [id, h] = b.dataset.move.split("|"); await envoyer({ op: "modifier", id, patch: { horizon: h } }); OPEN = ""; draw(); toast("Déplacée"); return; }
+  if(b.dataset.joindre){ PJ.pour = b.dataset.joindre; $("pjInput").value = ""; $("pjInput").click(); return; }
+  if(b.id === "nPj"){ PJ.pour = ""; $("pjInput").value = ""; $("pjInput").click(); return; }
+  if(b.dataset.pjx !== undefined){ PJ.liste.splice(+b.dataset.pjx, 1); dessinePj(); return; }
   if(b.dataset.nq){ N.quand = b.dataset.nq; N.date = ""; dessineQuand(); return; }
   if(b.id === "fab"){ ouvrirAjout(); return; }
   if(b.id === "nX"){ $("sheet").classList.remove("open"); return; }
@@ -278,10 +317,24 @@ document.addEventListener("change", async e => {
   const el = e.target;
   if(el.dataset.sub){ const [id, sid] = el.dataset.sub.split("|"); await envoyer({ op: "sous", id, sid, fait: el.checked }); return; }
   if(el.dataset.movedate !== undefined && el.value){ await envoyer({ op: "modifier", id: el.dataset.movedate, patch: { horizon: "date", dateStart: el.value, dateEnd: el.value } }); OPEN = ""; draw(); toast("Déplacée"); return; }
+  if(el.id === "pjInput" && el.files.length){
+    const ok = [...el.files].filter(f => f.size <= PJ_MAX);
+    if(ok.length < el.files.length) toast("Fichier trop lourd (25 Mo au plus) : pas joint");
+    if(!ok.length) return;
+    if(PJ.pour){ const id = PJ.pour; PJ.pour = "";
+      if(await envoyer({ op: "joindre", id }, ok)) toast(ok.length > 1 ? `${ok.length} fichiers joints · ils arrivent sur le PC` : "Fichier joint · il arrive sur le PC");
+      return; }
+    PJ.liste.push(...ok); dessinePj(); return;
+  }
   if(el.id === "nDate" && el.value){ N.quand = "date"; N.date = el.value; dessineQuand(); }
 });
 $("sheet").addEventListener("click", e => { if(e.target === $("sheet")) $("sheet").classList.remove("open"); });
 $("nTitre").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); ajouter(); } });
+const PJ = { pour: "", liste: [] };
+const taille = n => n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " ko" : (n / 1048576).toFixed(1).replace(".", ",") + " Mo";
+function dessinePj(){
+  $("nPjListe").innerHTML = PJ.liste.map((f, i) => `<span class="pj">📎 <span>${esc(f.name)}</span> <small style="color:var(--muted)">${taille(f.size)}</small><button data-pjx="${i}" aria-label="Retirer">✕</button></span>`).join("");
+}
 function dessineQuand(){
   $("nQuand").innerHTML = [["today", "Aujourd'hui"], ["tomorrow", "Demain"], ["nextworkday", "Jour ouvré"], ["week", "Semaine"], ["month", "Mois"], ["none", "Sans date"]]
     .map(([k, l]) => `<button class="chip${N.quand === k ? " on" : ""}" data-nq="${k}">${l}</button>`).join("")
@@ -291,7 +344,7 @@ function ouvrirAjout(){
   N.quand = VIEW === "next" ? "tomorrow" : "today"; N.date = ""; dessineQuand();
   const cats = E && E.categories || [], dernier = localStorage.getItem("taches_tel_cat") || "";
   $("nCat").innerHTML = `<option value="">Sans catégorie</option>` + cats.map(c => `<option value="${esc(c.id)}"${c.id === dernier ? " selected" : ""}>${esc(c.name)}</option>`).join("");
-  $("nPrio").value = "normal"; $("nTitre").value = ""; $("nNotes").value = "";
+  $("nPrio").value = "normal"; $("nTitre").value = ""; $("nNotes").value = ""; PJ.liste = []; dessinePj();
   $("sheet").classList.add("open"); setTimeout(() => $("nTitre").focus(), 50);
 }
 async function ajouter(){
@@ -300,7 +353,8 @@ async function ajouter(){
   if(N.quand === "date"){ if(!N.date){ toast("Choisis la date"); return; } op.dateStart = N.date; op.dateEnd = N.date; }
   localStorage.setItem("taches_tel_cat", $("nCat").value);
   $("sheet").classList.remove("open");
-  if(await envoyer(op)) toast("Ajoutée · elle arrive sur le PC dans la minute");
+  const fichiers = PJ.liste.slice(); PJ.liste = []; dessinePj();
+  if(await envoyer(op, fichiers)) toast("Ajoutée" + (fichiers.length ? ` avec ${fichiers.length} fichier${fichiers.length > 1 ? "s" : ""}` : "") + " · elle arrive sur le PC dans la minute");
 }
 
 draw(); charger();
