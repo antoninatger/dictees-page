@@ -65,6 +65,10 @@
   .histo li.ouvert .apercu { display:block; }
   .histo .actions { display:flex; gap:8px; }
   .histo .actions button { padding:8px 12px; font-size:.9rem; }
+  .pjs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .pjs:empty { display:none; }
+  .pjs span { border:1px solid var(--bord); border-radius:6px; padding:4px 8px; font-size:.85rem; display:inline-flex; gap:6px; align-items:center; max-width:100%; }
+  .pjs button { background:none; border:0; padding:0 2px; font-size:1rem; color:inherit; width:auto; margin:0; }
   .vignettes { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
   .vignettes figure { position:relative; margin:0; }
   .vignettes img { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--bord); display:block; }
@@ -193,6 +197,10 @@
     </select>
     <label for="t_notes">Note</label>
     <textarea autocomplete="off" id="t_notes" placeholder="Détails (facultatif)"></textarea>
+    <label for="t_pj">Pièces jointes</label>
+    <input id="t_pj" type="file" multiple>
+    <div id="t_pj_liste" class="pjs"></div>
+    <p class="aide">Facultatif : PDF, photo, document… (25 Mo au plus chacun). Ils arrivent avec la tâche dans l'app Tâches du PC.</p>
     <p class="aide">Arrive dans ton app Tâches dès que le Hub est ouvert.</p>
   </section>
 
@@ -925,6 +933,27 @@
     for (var i = 0; i < (interventions || []).length; i++) if (libelle(interventions[i]) === texte) return interventions[i];
     return null;
   }
+  /* Pièces jointes d'une tâche (22/12/2026) : les fichiers partent dans taches/fichiers/ du dépôt
+     privé, puis la tâche part par le même chemin que la page « Mes tâches » (taches/telephone/,
+     op « ajouter » + pieces) : le PC range les fichiers à côté de tasks.json et les efface du dépôt. */
+  var PJ_MAX = 25 * 1024 * 1024, tPj = [];
+  function dessinePj() {
+    var l = $('t_pj_liste'); l.innerHTML = '';
+    tPj.forEach(function (f, i) {
+      var s = document.createElement('span'); s.textContent = '📎 ' + f.name + ' ';
+      var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Retirer');
+      x.addEventListener('click', function () { tPj.splice(i, 1); dessinePj(); });
+      s.appendChild(x); l.appendChild(s);
+    });
+  }
+  $('t_pj').addEventListener('change', function () {
+    var trop = 0;
+    Array.prototype.forEach.call(this.files, function (f) { if (f.size > PJ_MAX) trop++; else tPj.push(f); });
+    this.value = ''; dessinePj();
+    if (trop) statut('Fichier trop lourd (25 Mo au plus) : pas joint.', 'err');
+  });
+  function nomSur(n) { return String(n || 'fichier').replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, '_').slice(-80); }
+
   function base64Blob(blob) {
     return new Promise(function (ok, ko) {
       var r = new FileReader();
@@ -1060,6 +1089,23 @@
     donnees.photos = [];
     var postChemins = [];
     var suite = Promise.resolve({ ok: true });
+    var pjTache = type === 'tache' ? tPj.slice() : [];
+    if (pjTache.length) {
+      var pieces = [];
+      pjTache.forEach(function (f, i) {
+        suite = suite.then(function (r) {
+          if (!r.ok) return r;
+          statut('Envoi du fichier ' + (i + 1) + ' sur ' + pjTache.length + '…');
+          var cp = 'taches/fichiers/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '-' + nomSur(f.name);
+          pieces.push({ nom: f.name, chemin: cp, taille: f.size, type: f.type || '' });
+          return base64Blob(f).then(function (b64) { return deposer(cp, b64); });
+        });
+      });
+      // la tâche elle-même part comme une tâche de « Mes tâches »
+      chemin = 'taches/telephone/' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.json';
+      donnees = { op: 'ajouter', titre: donnees.titre, horizon: donnees.horizon || 'none', dateStart: donnees.dateStart || undefined,
+                  dateEnd: donnees.dateStart || undefined, priority: donnees.priority || 'normal', notes: donnees.notes || null, pieces: pieces };
+    }
     aEnvoyer.forEach(function (p, i) {
       suite = suite.then(function (r) {
         if (!r.ok) return r;
@@ -1073,7 +1119,7 @@
     suite.then(function (r) {
       if (!r.ok) return r;
       if (aEnvoyer.length) statut('Envoi du texte…');
-      if (!donnees.photos.length) delete donnees.photos;
+      if (!donnees.photos || !donnees.photos.length) delete donnees.photos;
       postChemins = postChemins.filter(Boolean);
       if (postChemins.length) donnees.photos_post = postChemins;
       // Annule et remplace un texte pas encore importé : on corrige son fichier
@@ -1100,6 +1146,7 @@
         var resume = [];
         if (direct) resume.push('📤 ' + reseaux.map(function (r) { return NOMS_RESEAUX[r]; }).join(', '));
         if (nbPhotos) resume.push(nbPhotos + ' photo' + (nbPhotos > 1 ? 's' : ''));
+        if (pjTache.length) { resume.push('📎 ' + pjTache.length + ' fichier' + (pjTache.length > 1 ? 's' : '')); tPj = []; dessinePj(); }
         var avecTexte = envoiType === 'intervention' && !!donnees.texte;
         if (avecTexte) resume.push('texte du post');
         garderDansHistorique(envoiType, valeurs, resume.join(' · '));
@@ -1110,7 +1157,7 @@
         majDate();
         if (aEnvoyer.length) { listes[pre].forEach(function (p) { URL.revokeObjectURL(p.url); }); listes[pre] = []; if (pre === 'i') choixPost = []; vignettes(pre); }
         if (direct) statut('Programmé ✓ Publication sur ' + reseaux.map(function (r) { return NOMS_RESEAUX[r]; }).join(', ') + ' dès que le Séquenceur sera ouvert.', 'ok');
-        else statut(({ article: (aEnvoyer.length ? 'Envoyé avec ' + aEnvoyer.length + ' photo' + (aEnvoyer.length > 1 ? 's' : '') + ' ✓ Il t\'attend dans le Séquenceur.' : 'Envoyé ✓ Il t\'attend dans le Séquenceur.'), contact: 'Contact envoyé ✓ Il t\'attend dans le Hub.', mail: 'Mail envoyé ✓ Il t\'attend dans les brouillons du Hub.', tache: 'Tâche envoyée ✓ Elle arrivera dans ton app Tâches.',
+        else statut(({ article: (aEnvoyer.length ? 'Envoyé avec ' + aEnvoyer.length + ' photo' + (aEnvoyer.length > 1 ? 's' : '') + ' ✓ Il t\'attend dans le Séquenceur.' : 'Envoyé ✓ Il t\'attend dans le Séquenceur.'), contact: 'Contact envoyé ✓ Il t\'attend dans le Hub.', mail: 'Mail envoyé ✓ Il t\'attend dans les brouillons du Hub.', tache: pjTache.length ? 'Tâche envoyée avec ' + pjTache.length + ' fichier' + (pjTache.length > 1 ? 's' : '') + ' ✓ Elle arrivera dans ton app Tâches dans la minute où le Hub tourne.' : 'Tâche envoyée ✓ Elle arrivera dans ton app Tâches.',
           intervention: (aEnvoyer.length ? aEnvoyer.length + ' photo' + (aEnvoyer.length > 1 ? 's' : '') + (avecTexte ? ' et texte' : '') + ' envoyé' + (avecTexte ? 's' : 'e' + (aEnvoyer.length > 1 ? 's' : '')) + ' ✓ Ils arriveront sur la fiche de l\'intervention dans le Hub.' : texteCorrige ? '' : donnees.remplace_texte ? 'Texte envoyé ✓ Il remplacera l\'ancien sur la fiche de l\'intervention dans le Hub.' : 'Texte envoyé ✓ Il arrivera sur la fiche de l\'intervention dans le Hub.')
             + (texteCorrige ? ' Texte corrigé ✓ Il remplace celui que tu avais envoyé.' : '')
             + (nbIgnorees ? ' ' + nbIgnorees + ' photo' + (nbIgnorees > 1 ? 's' : '') + ' déjà envoyée' + (nbIgnorees > 1 ? 's' : '') + ', pas renvoyée' + (nbIgnorees > 1 ? 's' : '') + '.' : '') })[type].trim(), 'ok');
