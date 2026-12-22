@@ -147,7 +147,7 @@ async function charger(){
 }
 // Pièces jointes (22/12/2026) : chaque fichier part d'abord dans taches/fichiers/ du dépôt privé ;
 // l'opération donne leurs chemins, le PC les range à côté de tasks.json et les efface du dépôt.
-const PJ_MAX = 25 * 1024 * 1024;
+const PJ_MAX = 10 * 1024 * 1024;
 const enB64 = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => ko(r.error); r.readAsDataURL(f); });
 const nomSur = n => String(n || "fichier").replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, "_").slice(-80);
 async function deposerFichiers(fichiers){
@@ -319,7 +319,7 @@ document.addEventListener("change", async e => {
   if(el.dataset.movedate !== undefined && el.value){ await envoyer({ op: "modifier", id: el.dataset.movedate, patch: { horizon: "date", dateStart: el.value, dateEnd: el.value } }); OPEN = ""; draw(); toast("Déplacée"); return; }
   if(el.id === "pjInput" && el.files.length){
     const ok = [...el.files].filter(f => f.size <= PJ_MAX);
-    if(ok.length < el.files.length) toast("Fichier trop lourd (25 Mo au plus) : pas joint");
+    if(ok.length < el.files.length) toast("Fichier trop lourd (10 Mo au plus) : pas joint");
     if(!ok.length) return;
     if(PJ.pour){ const id = PJ.pour; PJ.pour = "";
       if(await envoyer({ op: "joindre", id }, ok)) toast(ok.length > 1 ? `${ok.length} fichiers joints · ils arrivent sur le PC` : "Fichier joint · il arrive sur le PC");

@@ -200,7 +200,7 @@
     <label for="t_pj">Pièces jointes</label>
     <input id="t_pj" type="file" multiple>
     <div id="t_pj_liste" class="pjs"></div>
-    <p class="aide">Facultatif : PDF, photo, document… (25 Mo au plus chacun). Ils arrivent avec la tâche dans l'app Tâches du PC.</p>
+    <p class="aide">Facultatif : PDF, photo, document… (10 Mo au plus chacun). Ils arrivent avec la tâche dans l'app Tâches du PC.</p>
     <p class="aide">Arrive dans ton app Tâches dès que le Hub est ouvert.</p>
   </section>
 
@@ -936,7 +936,7 @@
   /* Pièces jointes d'une tâche (22/12/2026) : les fichiers partent dans taches/fichiers/ du dépôt
      privé, puis la tâche part par le même chemin que la page « Mes tâches » (taches/telephone/,
      op « ajouter » + pieces) : le PC range les fichiers à côté de tasks.json et les efface du dépôt. */
-  var PJ_MAX = 25 * 1024 * 1024, tPj = [];
+  var PJ_MAX = 10 * 1024 * 1024, tPj = [];
   function dessinePj() {
     var l = $('t_pj_liste'); l.innerHTML = '';
     tPj.forEach(function (f, i) {
@@ -950,7 +950,7 @@
     var trop = 0;
     Array.prototype.forEach.call(this.files, function (f) { if (f.size > PJ_MAX) trop++; else tPj.push(f); });
     this.value = ''; dessinePj();
-    if (trop) statut('Fichier trop lourd (25 Mo au plus) : pas joint.', 'err');
+    if (trop) statut('Fichier trop lourd (10 Mo au plus) : pas joint.', 'err');
   });
   function nomSur(n) { return String(n || 'fichier').replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, '_').slice(-80); }
 
