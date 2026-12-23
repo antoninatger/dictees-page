@@ -114,10 +114,15 @@
     <input id="a_photos" type="file" accept="image/*" multiple>
     <div id="a_vignettes" class="vignettes"></div>
     <p class="aide">Jusqu'à 4 photos, la première sert de photo principale. Elles sont réduites avant l'envoi.</p>
-    <label for="a_video">Vidéo</label>
-    <input id="a_video" type="file" accept="video/*">
-    <div id="a_video_liste" class="pjs"></div>
-    <p class="aide">Une vidéo, 25 Mo au plus. Plus lourde : onglet 🎬 Vidéo, elle arrive sur le PC par Transfert.</p>
+    <label>Vidéo</label>
+    <div class="scan" style="margin-top:0">
+      <button type="button" class="secondaire" id="a_filmer">🎥 Filmer</button>
+      <button type="button" class="secondaire" id="a_choisir">🎞️ Choisir une vidéo</button>
+    </div>
+    <input id="a_video_cam" type="file" accept="video/*" capture="environment" hidden>
+    <input id="a_video" type="file" accept="video/*" hidden>
+    <ul id="a_video_liste" class="v_liste"></ul>
+    <p class="aide">Une vidéo, sans limite de taille. Si elle est lourde, reste en Wi-Fi et garde la page ouverte pendant l'envoi.</p>
     <p class="aide">Une photo ou une vidéo peut partir sans texte. « Envoyer » : arrive dans le Séquenceur, Brouillons, « 📥 Charger mes dictées ».</p>
     <label>Publier directement sur</label>
     <div class="reseaux" id="a_reseaux">
@@ -957,7 +962,9 @@
     if (trop) statut('Fichier trop lourd (10 Mo au plus) : pas joint.', 'err');
   });
   /* Vidéo d'un article (23/12/2026) : déposée telle quelle dans a-importer/videos/.
-     GitHub refuse les gros fichiers : au-delà de 25 Mo, c'est l'onglet Vidéo (Transfert). */
+     GitHub refuse les gros fichiers : au-delà de 25 Mo, elle passe par Transfert et le JSON
+     va dans a-importer/lourdes/ avec son lien. Le PC la télécharge, garde l'original et remet
+     une version allégée dans a-importer/ (videos_telephone.py du Séquenceur). */
   var VIDEO_MAX = 25 * 1024 * 1024, videoArticle = null;
   function extVideo(f) {
     var m = /\.(mp4|m4v|mov|webm)$/i.exec(f.name || ''), e = m ? m[1].toLowerCase() : '';
@@ -967,18 +974,47 @@
   function dessineVideoArticle() {
     var l = $('a_video_liste'); l.innerHTML = '';
     if (!videoArticle) return;
-    var s = document.createElement('span'); s.textContent = '🎬 ' + videoArticle.name + ' (' + taille(videoArticle.size) + ') ';
-    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Retirer la vidéo');
-    x.addEventListener('click', function () { videoArticle = null; dessineVideoArticle(); });
-    s.appendChild(x); l.appendChild(s);
+    var li = document.createElement('li');
+    li.innerHTML = '<div class="nom"></div><div class="info"></div><progress max="1" value="0" hidden></progress>' +
+      '<button type="button" class="secondaire" style="padding:6px 10px;margin-top:6px;font-size:.85rem">✕ Retirer</button>';
+    li.querySelector('.nom').textContent = '🎬 ' + videoArticle.name;
+    li.querySelector('.info').textContent = taille(videoArticle.size);
+    li.querySelector('button').addEventListener('click', function () { if ($('envoyer').disabled) return; videoArticle = null; dessineVideoArticle(); });
+    l.appendChild(li);
   }
-  $('a_video').addEventListener('change', function () {
+  /* Vidéo lourde : envoi sur Transfert, effacé 2 h après que le PC l'a téléchargée (7 jours sinon).
+     Déjà envoyée (seul GitHub a échoué) : le même lien resservira. */
+  function videoParTransfert(f) {
+    if (f.transfert) return Promise.resolve(f.transfert);
+    var v = { fichier: f, li: $('a_video_liste').querySelector('li') }, id, verrou = null;
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { verrou = w; }, function () {}); } catch (e) {}
+    var fin = function () { try { if (verrou) verrou.release(); } catch (e) {} };
+    return tApi('/api/envoi', 'POST', { taille: f.size }).then(function (info) {
+      if (info.apres > info.quota && !confirm('Avec cette vidéo, ' + taille(info.apres) + ' seront stockés sur Transfert, au-delà des 10 Go gratuits (quelques centimes au pire). Continuer ?')) throw new Error('annulé');
+      id = info.id;
+      return televerser(v, id, 0, info.tailleMorceau || 50 * 1024 * 1024);
+    }).then(function (fichier) {
+      return tApi('/api/envoi/valider', 'POST', { id: id, fichiers: [fichier], message: '📝 Vidéo pour le Séquenceur', effacerApres: true, telephone: false });
+    }).then(function () {
+      fin(); v.etat = 'pret'; majVideo(v, 1, taille(f.size) + ' · envoyée');
+      f.transfert = { url: adresseTransfert() + '/d/' + id + '/0', nom: f.name || '', taille: f.size, ext: extVideo(f) };
+      return f.transfert;
+    }, function (e) {
+      fin(); v.etat = 'erreur'; majVideo(v, 0, taille(f.size) + ' · pas envoyée');
+      if (e.status === 401) $('reglages').open = true;
+      e.lisible = e.status === 401 ? 'Mot de passe Transfert refusé : vérifie-le dans les réglages.'
+        : e.message === 'annulé' ? 'Envoi annulé.' : 'La vidéo n\'est pas partie (' + e.message + '). Tout est gardé, retouche « Envoyer ».';
+      throw e;
+    });
+  }
+  $('a_filmer').addEventListener('click', function () { $('a_video_cam').click(); });
+  $('a_choisir').addEventListener('click', function () { $('a_video').click(); });
+  ['a_video', 'a_video_cam'].forEach(function (id) { $(id).addEventListener('change', function () {
     var f = (this.files || [])[0]; this.value = '';
     if (!f) return;
-    if (f.size > VIDEO_MAX) { statut('Vidéo trop lourde (' + taille(f.size) + ', 25 Mo au plus) : passe par l\'onglet 🎬 Vidéo.', 'err'); return; }
     if (!f.size || !extVideo(f)) { statut('Cette vidéo ne peut pas être envoyée : il faut un fichier MP4, MOV ou WebM.', 'err'); return; }
     videoArticle = f; dessineVideoArticle(); statut('');
-  });
+  }); });
   function nomSur(n) { return String(n || 'fichier').replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, '_').slice(-80); }
 
   function base64Blob(blob) {
@@ -1033,6 +1069,10 @@
     Object.keys(T.champs).forEach(function (id) { donnees[T.champs[id]] = $(id).value.trim(); });
     if (T.requis && !donnees[T.champs[T.requis]]) { statut(type === 'tache' ? 'Écris d\'abord la tâche.' : 'Le texte est vide.', 'err'); return; }
     if (type === 'article' && !donnees.texte && (direct || (!listes.a.length && !videoArticle))) { statut(direct ? 'Pour publier directement, il faut un texte.' : 'Ajoute un texte, une photo ou une vidéo.', 'err'); return; }
+    if (type === 'article' && videoArticle && videoArticle.size > VIDEO_MAX) {
+      if (direct) { statut('Vidéo lourde : touche « Envoyer ». Elle sera allégée sur le PC, puis publiée depuis le Séquenceur.', 'err'); return; }
+      if (!adresseTransfert() || !lire('tmdp')) { $('reglages').open = true; statut('Pour une vidéo lourde, indique d\'abord l\'adresse et le mot de passe de ta page Transfert, dans les réglages en bas.', 'err'); return; }
+    }
     if (type === 'tache' && donnees.horizon === 'date' && !donnees.dateStart) { statut('Choisis la date.', 'err'); return; }
     if (type === 'tache' && donnees.horizon !== 'date') donnees.dateStart = '';
     if (type === 'contact' && !donnees.nom && !donnees.email) { statut('Indique au moins un nom ou une adresse mail.', 'err'); return; }
@@ -1119,8 +1159,14 @@
     donnees.photos = [];
     var postChemins = [];
     var suite = Promise.resolve({ ok: true });
-    var video = type === 'article' ? videoArticle : null;
-    if (video) {
+    var video = type === 'article' ? videoArticle : null, lourde = !!video && video.size > VIDEO_MAX;
+    if (lourde) {
+      chemin = T.dossier + '/lourdes/' + base + '.json';
+      suite = suite.then(function () {
+        statut('Envoi de la vidéo (' + taille(video.size) + ')… Garde la page ouverte.');
+        return videoParTransfert(video).then(function (t) { donnees.videos_transfert = [t]; return { ok: true }; });
+      });
+    } else if (video) {
       var cv = T.dossier + '/videos/' + base + '.' + extVideo(video);
       donnees.videos = [cv];
       suite = suite.then(function () {
@@ -1199,7 +1245,7 @@
         if (video && videoArticle === video) { videoArticle = null; dessineVideoArticle(); }
         var avec = (nbPhotos ? [nbPhotos + ' photo' + (nbPhotos > 1 ? 's' : '')] : []).concat(video ? ['une vidéo'] : []).join(' et ');
         if (direct) statut('Programmé ✓ Publication sur ' + reseaux.map(function (r) { return NOMS_RESEAUX[r]; }).join(', ') + ' dès que le Séquenceur sera ouvert.', 'ok');
-        else statut(({ article: 'Envoyé' + (avec ? ' avec ' + avec : '') + ' ✓ Il t\'attend dans le Séquenceur.', contact: 'Contact envoyé ✓ Il t\'attend dans le Hub.', mail: 'Mail envoyé ✓ Il t\'attend dans les brouillons du Hub.', tache: pjTache.length ? 'Tâche envoyée avec ' + pjTache.length + ' fichier' + (pjTache.length > 1 ? 's' : '') + ' ✓ Elle arrivera dans ton app Tâches dans la minute où le Hub tourne.' : 'Tâche envoyée ✓ Elle arrivera dans ton app Tâches.',
+        else statut(({ article: 'Envoyé' + (avec ? ' avec ' + avec : '') + ' ✓ ' + (lourde ? 'Ton PC prépare la vidéo dès qu\'il est allumé, puis elle arrive dans le Séquenceur.' : 'Il t\'attend dans le Séquenceur.'), contact: 'Contact envoyé ✓ Il t\'attend dans le Hub.', mail: 'Mail envoyé ✓ Il t\'attend dans les brouillons du Hub.', tache: pjTache.length ? 'Tâche envoyée avec ' + pjTache.length + ' fichier' + (pjTache.length > 1 ? 's' : '') + ' ✓ Elle arrivera dans ton app Tâches dans la minute où le Hub tourne.' : 'Tâche envoyée ✓ Elle arrivera dans ton app Tâches.',
           intervention: (aEnvoyer.length ? aEnvoyer.length + ' photo' + (aEnvoyer.length > 1 ? 's' : '') + (avecTexte ? ' et texte' : '') + ' envoyé' + (avecTexte ? 's' : 'e' + (aEnvoyer.length > 1 ? 's' : '')) + ' ✓ Ils arriveront sur la fiche de l\'intervention dans le Hub.' : texteCorrige ? '' : donnees.remplace_texte ? 'Texte envoyé ✓ Il remplacera l\'ancien sur la fiche de l\'intervention dans le Hub.' : 'Texte envoyé ✓ Il arrivera sur la fiche de l\'intervention dans le Hub.')
             + (texteCorrige ? ' Texte corrigé ✓ Il remplace celui que tu avais envoyé.' : '')
             + (nbIgnorees ? ' ' + nbIgnorees + ' photo' + (nbIgnorees > 1 ? 's' : '') + ' déjà envoyée' + (nbIgnorees > 1 ? 's' : '') + ', pas renvoyée' + (nbIgnorees > 1 ? 's' : '') + '.' : '') })[type].trim(), 'ok');
@@ -1211,8 +1257,8 @@
       } else {
         statut('Erreur GitHub (' + r.status + '). Ton texte est gardé, réessaie.', 'err');
       }
-    }).catch(function () {
-      statut('Pas de connexion. Ton texte est gardé, réessaie plus tard.', 'err');
+    }).catch(function (e) {
+      statut((e && e.lisible) || 'Pas de connexion. Ton texte est gardé, réessaie plus tard.', 'err');
     }).then(function () { $('envoyer').disabled = $('publier').disabled = false; });
   }
 })();
