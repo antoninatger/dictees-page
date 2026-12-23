@@ -114,7 +114,11 @@
     <input id="a_photos" type="file" accept="image/*" multiple>
     <div id="a_vignettes" class="vignettes"></div>
     <p class="aide">Jusqu'à 4 photos, la première sert de photo principale. Elles sont réduites avant l'envoi.</p>
-    <p class="aide">« Envoyer » : arrive dans le Séquenceur, Brouillons, « 📥 Charger mes dictées ».</p>
+    <label for="a_video">Vidéo</label>
+    <input id="a_video" type="file" accept="video/*">
+    <div id="a_video_liste" class="pjs"></div>
+    <p class="aide">Une vidéo, 25 Mo au plus. Plus lourde : onglet 🎬 Vidéo, elle arrive sur le PC par Transfert.</p>
+    <p class="aide">Une photo ou une vidéo peut partir sans texte. « Envoyer » : arrive dans le Séquenceur, Brouillons, « 📥 Charger mes dictées ».</p>
     <label>Publier directement sur</label>
     <div class="reseaux" id="a_reseaux">
       <label><input type="checkbox" value="x"> X</label>
@@ -124,7 +128,7 @@
       <label><input type="checkbox" value="instagram"> Instagram</label>
       <label><input type="checkbox" value="substack"> Substack (note)</label>
     </div>
-    <p class="aide">« Publier directement » : pas de brouillon, le Séquenceur publie tout seul dès qu'il est ouvert. Si plusieurs posts attendent, ils partent à 7 à 10 minutes d'écart. Instagram demande une photo.</p>
+    <p class="aide">« Publier directement » : pas de brouillon, le Séquenceur publie tout seul dès qu'il est ouvert. Si plusieurs posts attendent, ils partent à 7 à 10 minutes d'écart. Instagram demande une photo ou une vidéo.</p>
   </section>
 
   <!-- Contact : arrive dans l'Excel Contact via le Hub -->
@@ -316,7 +320,7 @@
      contacts/a-importer/, mails/a-importer/, taches/a-importer/ et
      interventions/a-importer/). */
   var TYPES = {
-    article: { dossier: 'a-importer', texte: 'a_texte', requis: 'a_texte', titre: 'a_titre',
+    article: { dossier: 'a-importer', texte: 'a_texte', titre: 'a_titre',
                champs: { a_titre: 'titre', a_texte: 'texte' } },
     contact: { dossier: 'contacts/a-importer', texte: 'c_note', titre: 'c_nom',
                champs: { c_nom: 'nom', c_mail: 'email', c_tel: 'tel', c_structure: 'structure', c_fonction: 'fonction', c_note: 'note' } },
@@ -952,6 +956,29 @@
     this.value = ''; dessinePj();
     if (trop) statut('Fichier trop lourd (10 Mo au plus) : pas joint.', 'err');
   });
+  /* Vidéo d'un article (23/12/2026) : déposée telle quelle dans a-importer/videos/.
+     GitHub refuse les gros fichiers : au-delà de 25 Mo, c'est l'onglet Vidéo (Transfert). */
+  var VIDEO_MAX = 25 * 1024 * 1024, videoArticle = null;
+  function extVideo(f) {
+    var m = /\.(mp4|m4v|mov|webm)$/i.exec(f.name || ''), e = m ? m[1].toLowerCase() : '';
+    if (!e) e = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }[String(f.type).split(';')[0]] || '';
+    return e === 'm4v' ? 'mp4' : e;
+  }
+  function dessineVideoArticle() {
+    var l = $('a_video_liste'); l.innerHTML = '';
+    if (!videoArticle) return;
+    var s = document.createElement('span'); s.textContent = '🎬 ' + videoArticle.name + ' (' + taille(videoArticle.size) + ') ';
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Retirer la vidéo');
+    x.addEventListener('click', function () { videoArticle = null; dessineVideoArticle(); });
+    s.appendChild(x); l.appendChild(s);
+  }
+  $('a_video').addEventListener('change', function () {
+    var f = (this.files || [])[0]; this.value = '';
+    if (!f) return;
+    if (f.size > VIDEO_MAX) { statut('Vidéo trop lourde (' + taille(f.size) + ', 25 Mo au plus) : passe par l\'onglet 🎬 Vidéo.', 'err'); return; }
+    if (!f.size || !extVideo(f)) { statut('Cette vidéo ne peut pas être envoyée : il faut un fichier MP4, MOV ou WebM.', 'err'); return; }
+    videoArticle = f; dessineVideoArticle(); statut('');
+  });
   function nomSur(n) { return String(n || 'fichier').replace(/[\\/:*?"<>|#%\u0000-\u001f]/g, '_').slice(-80); }
 
   function base64Blob(blob) {
@@ -1005,6 +1032,7 @@
     var donnees = { type: type };
     Object.keys(T.champs).forEach(function (id) { donnees[T.champs[id]] = $(id).value.trim(); });
     if (T.requis && !donnees[T.champs[T.requis]]) { statut(type === 'tache' ? 'Écris d\'abord la tâche.' : 'Le texte est vide.', 'err'); return; }
+    if (type === 'article' && !donnees.texte && (direct || (!listes.a.length && !videoArticle))) { statut(direct ? 'Pour publier directement, il faut un texte.' : 'Ajoute un texte, une photo ou une vidéo.', 'err'); return; }
     if (type === 'tache' && donnees.horizon === 'date' && !donnees.dateStart) { statut('Choisis la date.', 'err'); return; }
     if (type === 'tache' && donnees.horizon !== 'date') donnees.dateStart = '';
     if (type === 'contact' && !donnees.nom && !donnees.email) { statut('Indique au moins un nom ou une adresse mail.', 'err'); return; }
@@ -1014,8 +1042,10 @@
     if (type === 'intervention' && donnees.texte && !$('i_mode').hidden && !modeTexte) { statut('Dis d\'abord si ce texte s\'ajoute ou annule et remplace le précédent.', 'err'); return; }
     var reseaux = direct ? reseauxCoches() : [];
     if (direct && !reseaux.length) { statut('Coche au moins un réseau.', 'err'); return; }
-    if (direct && reseaux.indexOf('instagram') >= 0 && !listes.a.length) { statut('Instagram demande au moins une photo.', 'err'); return; }
-    if (direct) donnees.publier = { reseaux: reseaux };
+    if (direct && reseaux.indexOf('instagram') >= 0 && !listes.a.length && !videoArticle) { statut('Instagram demande une photo ou une vidéo.', 'err'); return; }
+    // Avec une vidéo : "programmer", traité par le serveur du Séquenceur seul (la page du PC
+    // ne sait publier que des photos). Sans heure, il part tout de suite, comme "publier".
+    if (direct) donnees[videoArticle ? 'programmer' : 'publier'] = { reseaux: reseaux };
     if (type === 'intervention') {
       var it = interventionChoisie(donnees.structure);
       if (it) { donnees.structure = it.structure; donnees.intervention_id = it.id; if (it.date) donnees.date = it.date; }
@@ -1089,6 +1119,15 @@
     donnees.photos = [];
     var postChemins = [];
     var suite = Promise.resolve({ ok: true });
+    var video = type === 'article' ? videoArticle : null;
+    if (video) {
+      var cv = T.dossier + '/videos/' + base + '.' + extVideo(video);
+      donnees.videos = [cv];
+      suite = suite.then(function () {
+        statut('Envoi de la vidéo (' + taille(video.size) + ')… Garde la page ouverte.');
+        return base64Blob(video).then(function (b64) { return deposer(cv, b64); });
+      });
+    }
     var pjTache = type === 'tache' ? tPj.slice() : [];
     if (pjTache.length) {
       var pieces = [];
@@ -1146,6 +1185,7 @@
         var resume = [];
         if (direct) resume.push('📤 ' + reseaux.map(function (r) { return NOMS_RESEAUX[r]; }).join(', '));
         if (nbPhotos) resume.push(nbPhotos + ' photo' + (nbPhotos > 1 ? 's' : ''));
+        if (video) resume.push('🎬 vidéo');
         if (pjTache.length) { resume.push('📎 ' + pjTache.length + ' fichier' + (pjTache.length > 1 ? 's' : '')); tPj = []; dessinePj(); }
         var avecTexte = envoiType === 'intervention' && !!donnees.texte;
         if (avecTexte) resume.push('texte du post');
@@ -1156,8 +1196,10 @@
         Object.keys(T.champs).forEach(function (id) { if (id !== 'i_structure') { remplir(id, ''); ecrire('brouillon_' + id, ''); } });
         majDate();
         if (aEnvoyer.length) { listes[pre].forEach(function (p) { URL.revokeObjectURL(p.url); }); listes[pre] = []; if (pre === 'i') choixPost = []; vignettes(pre); }
+        if (video && videoArticle === video) { videoArticle = null; dessineVideoArticle(); }
+        var avec = (nbPhotos ? [nbPhotos + ' photo' + (nbPhotos > 1 ? 's' : '')] : []).concat(video ? ['une vidéo'] : []).join(' et ');
         if (direct) statut('Programmé ✓ Publication sur ' + reseaux.map(function (r) { return NOMS_RESEAUX[r]; }).join(', ') + ' dès que le Séquenceur sera ouvert.', 'ok');
-        else statut(({ article: (aEnvoyer.length ? 'Envoyé avec ' + aEnvoyer.length + ' photo' + (aEnvoyer.length > 1 ? 's' : '') + ' ✓ Il t\'attend dans le Séquenceur.' : 'Envoyé ✓ Il t\'attend dans le Séquenceur.'), contact: 'Contact envoyé ✓ Il t\'attend dans le Hub.', mail: 'Mail envoyé ✓ Il t\'attend dans les brouillons du Hub.', tache: pjTache.length ? 'Tâche envoyée avec ' + pjTache.length + ' fichier' + (pjTache.length > 1 ? 's' : '') + ' ✓ Elle arrivera dans ton app Tâches dans la minute où le Hub tourne.' : 'Tâche envoyée ✓ Elle arrivera dans ton app Tâches.',
+        else statut(({ article: 'Envoyé' + (avec ? ' avec ' + avec : '') + ' ✓ Il t\'attend dans le Séquenceur.', contact: 'Contact envoyé ✓ Il t\'attend dans le Hub.', mail: 'Mail envoyé ✓ Il t\'attend dans les brouillons du Hub.', tache: pjTache.length ? 'Tâche envoyée avec ' + pjTache.length + ' fichier' + (pjTache.length > 1 ? 's' : '') + ' ✓ Elle arrivera dans ton app Tâches dans la minute où le Hub tourne.' : 'Tâche envoyée ✓ Elle arrivera dans ton app Tâches.',
           intervention: (aEnvoyer.length ? aEnvoyer.length + ' photo' + (aEnvoyer.length > 1 ? 's' : '') + (avecTexte ? ' et texte' : '') + ' envoyé' + (avecTexte ? 's' : 'e' + (aEnvoyer.length > 1 ? 's' : '')) + ' ✓ Ils arriveront sur la fiche de l\'intervention dans le Hub.' : texteCorrige ? '' : donnees.remplace_texte ? 'Texte envoyé ✓ Il remplacera l\'ancien sur la fiche de l\'intervention dans le Hub.' : 'Texte envoyé ✓ Il arrivera sur la fiche de l\'intervention dans le Hub.')
             + (texteCorrige ? ' Texte corrigé ✓ Il remplace celui que tu avais envoyé.' : '')
             + (nbIgnorees ? ' ' + nbIgnorees + ' photo' + (nbIgnorees > 1 ? 's' : '') + ' déjà envoyée' + (nbIgnorees > 1 ? 's' : '') + ', pas renvoyée' + (nbIgnorees > 1 ? 's' : '') + '.' : '') })[type].trim(), 'ok');
